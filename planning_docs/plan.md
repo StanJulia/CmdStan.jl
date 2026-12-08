@@ -19,7 +19,7 @@ StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
 | 5 migration and release | **in progress**: compatibility package started, examples ported, v10 input cases in tests | |
 | 6 later / optional | open | |
 
-205 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
+209 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
 skipped when CmdStan is not found. Known issues are collected in section 7.
 
 ---
@@ -336,6 +336,7 @@ Settled:
 | `quap` | Optimize (`jacobian = false`) + Laplace, no Distributions dependency |
 | Name clash | `metadata` → `stan_metadata` (DataFrames exports `metadata`) |
 | v10 compatibility | separate package `CmdstanJCompatibilityLayer`, one package for all v10 packages |
+| Per-chain data | rejected with an `ArgumentError` (v10 took `data = [d1, d2, …]`): chains fit to different data would be pooled as one posterior; use one `stan` call per data set. The compat layer may emulate v10 with separate runs |
 | Examples | separate package `CmdstanJExamples`; unchanged v10 scripts are the compat layer's tests; v10 input cases are CmdstanJ tests |
 
 Open:
@@ -382,10 +383,6 @@ Open:
   error says so.
 * Method help pages in `docs/src/methods` still have v10 comparison tables
   to finish in phase 5 (migration guide).
-* **Per-chain data** is not supported: v10 accepted `data = [nt1, nt2, …]`
-  (one data set per chain, `MatrixInput/input_array.jl`); CmdstanJ throws a
-  `MethodError` from `check_data`. Either support it with
-  `chains = :processes` or reject it with a clear `ArgumentError`.
 * v10's `diagnose(sm)` ran CmdStan's `bin/diagnose` on sample output;
   CmdstanJ has no wrapper. The ported example uses divergences, ESS and R̂
   from `namedtuple`/`stan_summary` instead.

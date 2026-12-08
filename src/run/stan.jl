@@ -9,7 +9,10 @@ Run any CmdStan method on a compiled model.
 
 * `data`: a `Dict`, a `NamedTuple` (written to JSON) or a path to a JSON file.
   With `check_data = true` it is first checked against the program's `data`
-  block (see [`check_data`](@ref)).
+  block (see [`check_data`](@ref)). All chains use the same data: a `Vector`
+  of data sets (one per chain, as v10 allowed) is rejected, because chains fit
+  to different data would be pooled as one posterior. Run one `stan` call per
+  data set instead, e.g. `fetch.([stan(m; data = d, async = true) for d in datasets])`.
 * `init`: the same kinds as `data`, a number (CmdStan's uniform init radius),
   a `Vector` of `Dict`/`NamedTuple` with one entry per chain, or an earlier
   result: each chain starts at a different random draw of a `Pathfinder`,
@@ -50,6 +53,7 @@ function stan(model::StanModel, method::StanMethod = Sample();
     chains in (:cmdstan, :processes) ||
         throw(ArgumentError("chains must be :cmdstan or :processes, got :$chains"))
     num_chains >= 1 || throw(ArgumentError("num_chains must be ≥ 1, got $num_chains"))
+    reject_per_chain_data(data)
     isfile(model.exec_path) && model.info !== nothing || compile!(model)
     check_cmdstan_version(model, method)
     check_data && CmdstanJ.check_data(model, data)
@@ -214,6 +218,18 @@ function start_logged!(job::StanRun, cmd::Cmd, log_file, show::Bool, prefix)
 end
 
 returncode(p::Base.Process) = p.termsignal != 0 ? -Int(p.termsignal) : Int(p.exitcode)
+
+# v10 took `data = [d1, d2, …]`, one data set per chain. CmdstanJ does not:
+# the chains would sample different posteriors yet be summarized as one.
+reject_per_chain_data(data) = nothing
+reject_per_chain_data(::AbstractVector) = throw(ArgumentError("""
+    `data` must be one data set (a Dict, a NamedTuple or a JSON file path) shared by all chains.
+    A Vector of data sets, one per chain, is not supported: chains fit to different data
+    sample different posteriors, and diagnostics and summaries would pool them as one.
+    Run one `stan` call per data set instead, for example in parallel:
+
+        jobs = [stan(model, method; data = d, async = true) for d in datasets]
+        fits = fetch.(jobs)"""))
 
 write_input(::Nothing, path) = nothing
 write_input(file::AbstractString, path) = (isfile(file) || error("file not found: $file"); file)

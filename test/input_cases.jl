@@ -48,6 +48,19 @@
         @test theta_mean(r) ≈ 0.33 rtol = 0.2
     end
 
+    @testset "one data set per chain is rejected (MatrixInput/input_array)" begin
+        datasets = [(N = 10, y = y), (N = 4, y = [1, 1, 0, 1])]
+        err = try stan(bern; data = datasets, num_chains = 2); nothing catch e; e end
+        @test err isa ArgumentError
+        @test occursin("one `stan` call per data set", sprint(showerror, err))
+        # Also without the data check, and with one process per chain.
+        @test_throws ArgumentError stan(bern; data = datasets, num_chains = 2,
+                                        chains = :processes, check_data = false)
+        # The suggested replacement works.
+        fits = fetch.([stan(bern; data = d, async = true) for d in datasets])
+        @test all(success, fits) && length(fits) == 2
+    end
+
     @testset "one observation (ScalarObs)" begin
         r = stan(bern; data = Dict("N" => 1, "y" => [0]), num_chains = 4)
         @test theta_mean(r) ≈ 1 / 3 rtol = 0.2            # Beta(1, 2)
