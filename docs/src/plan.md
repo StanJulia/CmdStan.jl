@@ -1,0 +1,193 @@
+# CmdstanJ: high-level plan
+
+**Goal.** One StanJulia package that drives every CmdStan method from one
+compiled model, the way CmdStan does. It replaces the v10 split into
+StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
+(plus the shared StanBase), and becomes **CmdstanJ**.
+
+`CmdstanJ` is a working name for development next to the current packages in `~/.julia/dev/CmdstanJ`.
+
+---
+
+## 1. Where v10 stands
+
+| v10 package     | CmdStan method(s)               | Model type         |
+|-----------------|---------------------------------|--------------------|
+| StanSample      | sample, generate_quantities     | `SampleModel`      |
+| StanOptimize    | optimize                        | `OptimizeModel`    |
+| StanVariational | variational                     | `VariationalModel` |
+| StanPathfinder  | pathfinder                      | `PathfinderModel`  |
+| StanDiagnose    | diagnose                        | `DiagnoseModel`    |
+| StanQuap        | optimize + sample (quap)        | (uses both)        |
+| —               | **laplace, log_prob: none**     | —                  |
+| StanBase/StanIO | compile, JSON I/O, CSV reading  | `CmdStanModels`    |
+
+Problems with this layout:
+
+* **Settings live on the model.** For example, `SampleModel` has about 60
+  mutable fields. To run a second method you build and compile a second
+  model, and settings carry over between calls in ways that are easy to miss.
+* **Code is copied in each package.** Each one has its own `stanmodel/`,
+  `stanrun/`, `stansamples/` and `cmdline.jl` with the same structure. There
+  are near-identical files too: `reshape.jl` and `convert_a3d.jl` exist in both
+  StanSample and StanIO, and `update_model_file.jl` in both StanBase and StanIO.
+* **Julia restates CmdStan's defaults.** The constructor copies them, so they
+  can drift from what CmdStan actually uses.
+* **Coverage is missing.** There is nothing for `laplace` or `log_prob`. The
+  optimize → laplace and pathfinder → sample-inits chains have to be wired up
+  by hand.
+* **Releases ripple.** Each CmdStan release means touching 5–7 packages and
+  keeping their compat bounds in step.
+
+## 2. Design principles for v11
+
+1. **Compile once, run any method.** `StanModel` holds only the program,
+   the executable path and the working directory.
+2. **A method is a value.** `Sample(...)`, `Optimize(...)`, `Laplace(...)` and
+   so on are small immutable structs that mirror CmdStan's `method=` tree.
+   All runs go through `stan(model, method; data, init, seed, num_chains, ...)`.
+3. **CmdStan owns its defaults.** Fields default to `nothing`, and only the
+   values a user sets appear on the command line.
+4. **Field names are CmdStan's names.** Use `num_warmup` and `adapt_engaged`,
+   not invented aliases, so CmdStan's docs apply directly. A compatibility
+   shim can keep the v10 spellings (`num_warmups`) for one release with a
+   deprecation warning.
+5. **Separate the stages.** Compile → build the command (a pure function,
+   unit-tested) → run → read results. Each stage can be replaced or tested
+   without the others.
+6. **Results are typed by method.** `StanResult{Sample}` and
+   `StanResult{Optimize}` have their own readers. Table formats (DataFrame,
+   NamedTuple, InferenceData, MCMCChains) stay as
+   **package extensions**, so the core stays light.
+7. **One package and one release cadence**, tracking CmdStan's minor releases.
+
+## 3. Proposed architecture
+
+```
+src/
+  CmdstanJ.jl              module, exports
+  cmdstan/home.jl          locate CmdStan, version detection, make command
+  model/StanModel.jl       StanModel, compile!, StanModelError
+  methods/arguments.jl     StanMethod interface + token helpers
+  methods/<method>.jl      Sample, Optimize, Variational, Pathfinder,
+                           Laplace, GenerateQuantities, LogProb, Diagnose
+  run/output.jl            OutputSettings (refresh, sig_figs, …)
+  run/cmdline.jl           cmdline(model, method; …) -> Cmd   (pure)
+  run/stan.jl              stan(model, method; …) -> StanResult
+  results/StanResult.jl    result type
+  results/read_*.jl        (phase 3) per-method CSV/JSON readers
+ext/                       (phase 3) DataFrames, AxisKeys, InferenceObjects,
+                           MCMCChains, MonteCarloMeasurements, Distributions
+```
+
+The method interface (all that is needed to add a CmdStan method):
+
+```julia
+struct NewMethod <: StanMethod ... end
+method_name(::NewMethod)          = "new_method"
+method_args(::NewMethod)          = String[...]   # tokens after method=…
+supports_chains(::NewMethod)      = false         # optional
+min_cmdstan_version(::NewMethod)  = v"2.xx"       # optional
+```
+
+## 4. Phases
+
+### Phase 0: skeleton ✅ (done)
+* Package scaffold, `StanModel`, `compile!`, CmdStan discovery and version.
+* Config structs for **all 8 methods**, matching the CmdStan 2.40 `help-all` tree.
+* `cmdline` (pure) and `stan` (runs one process, native CmdStan `num_chains`).
+* `StanResult` carrying the command, return code and file paths.
+* Tests: argument generation for every method, plus an end-to-end run of all
+  8 methods on one compiled bernoulli model (skipped without CmdStan).
+
+### Phase 1: model and compilation
+* Compiler options: `stanc_options`, `cpp_options` (`STAN_THREADS`,
+  `STAN_OPENCL`), include paths, `--O1`.
+* Executable caching keyed on a source hash and CmdStan version, so the same
+  program is not rebuilt in a new `tmpdir`.
+* `StanModel` from a `.stan` file path as well as from a string.
+* Checks via `stanc --info` (parameter names and types, data variables), with
+  early errors for missing or misshapen data.
+* `min_cmdstan_version` check in `stan()`, giving a clear error on older CmdStan.
+* BridgeStan path (the v10 `bridge_path` field), probably as an extension.
+
+### Phase 2: running
+* **Unique output names per run.** In phase 0, a second `stan` call with the
+  same method on the same model overwrites the first call's CSVs, so an older
+  `StanResult` can point at newer files. Add a run id or timestamp to the
+  file base.
+* Choice of chain strategy: CmdStan `num_chains` (default) or N Julia
+  processes (v10's `par()` approach), and per-chain data/init files.
+* Per-chain inits from a `Vector` of Dict/NamedTuple.
+* Logging: tee to terminal, per-chain log files, show the CmdStan error
+  output in Julia exceptions.
+* Optional async/background runs (`Task`) and cancellation.
+* Windows: test path quoting and `mingw32-make`.
+
+### Phase 3: reading results
+* Readers by method:
+  * sample, laplace, pathfinder, variational → draws (+ sampler diagnostics,
+    with metadata parsed from the CSV header comments)
+  * optimize → point estimate (+ iterations if `save_iterations`)
+  * generate_quantities → draws joined with the fitted params
+  * log_prob → lp and gradient table
+  * diagnose → gradient comparison table
+  * Sampler metric / stepsize (`save_metric` JSON), and the config JSON
+    (`save_cmdstan_config`).
+* `stansummary` integration (`summary(fit)`), with a pure-Julia
+  ESS/R̂ option later.
+* **Merge StanIO in.** Move its reshape and array-of-structs logic here once,
+  and delete the copies in StanSample.
+* Move the v10 extensions over (DataFrames, NamedTuples, InferenceData,
+  MCMCChains), dispatching on `StanResult{<:StanMethod}`.
+
+### Phase 4: method chaining (the payoff of a single package)
+* `Laplace(mode = opt_result)`: take an `Optimize` result directly.
+* `GenerateQuantities(fitted_params = fit)`: one run per chain file.
+* `stan(m, Sample(); init = pathfinder_result)`: draw inits from Pathfinder.
+* `quap(m; data)` rebuilt on Optimize + Laplace, replacing StanQuap.
+* `LogProb` on a Julia vector or NamedTuple of parameter values
+  (write the JSON automatically).
+
+### Phase 5: migration and release
+* Compatibility layer: `SampleModel(name, src)`, `stan_sample(m; kw...)`,
+  `read_samples(m, :dataframe)`, `stan_optimize`, `stan_variational`,
+  `stan_pathfinder` and `stan_diagnose`, all mapped onto the new API with
+  `Base.depwarn`. This lets existing users and notebooks (SR2StanPluto,
+  ROSStanPluto, StatisticalRethinking, StanExampleNotebooks) move step by step.
+* Port the v10 example and test suites (`Stan/Examples*`), and use
+  PosteriorDB models as a regression set across all methods.
+* Documentation: Documenter site with one page per method, a v10 → v11
+  migration guide and a page on method chaining.
+* Release as **Stan.jl 11.0**. Freeze the v10 sub-packages: they get bug fixes
+  only and point to Stan.jl in their README.
+
+### Phase 6: later / optional
+* Generate method structs from `<model> help-all` (or CmdStan's argument
+  JSON) so new CmdStan arguments are picked up automatically.
+* Standalone tools: `stansummary`, `print`, `diagnose` binaries.
+* Server-mode / in-process runs through BridgeStan, for `log_prob` and
+  gradients without the process cost.
+
+## 5. Open decisions
+
+| Topic | Options | Leaning |
+|---|---|---|
+| Final name | CmdstanJ vs. new package | **CmdstanJ** |
+| Default chain strategy | CmdStan `num_chains` vs. Julia processes | CmdStan `num_chains` (fewer files, uses threads) |
+| Default `num_chains` | 1 (CmdStan) vs. 4 (v10) | 4, the v10 default users expect |
+| Default 'num_samples` | 1000/chain, no warmups | 1000/chain, no warmups |
+| Default result format | Own lightweight type + Tables.jl interface |
+| `adapt_*` naming | flat (`adapt_engaged`) vs. nested (`adapt=(engaged=…,)`) | Flat, already prototyped |
+| Keep StanIO separate? | merge vs. keep as dependency | Merge (phase 3) |
+| Minimum CmdStan | 2.40 | 2.40 |
+
+## 6. Risks
+
+* **Breaking change for a large body of teaching material.** The phase 5
+  compatibility layer is required before release, not optional.
+* **CmdStan argument drift.** The per-method structs need updating each
+  CmdStan release. Phase 6 code generation, plus a test that compares the
+  struct fields against `help-all`, reduces this.
+* **Result-reading correctness** (array/tuple/complex reshaping). Reuse
+  StanIO's tested code instead of rewriting it.
