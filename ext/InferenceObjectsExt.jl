@@ -58,7 +58,7 @@ function real_arrays(nt::NamedTuple; warn = true)
 end
 
 function build(r, part, llv, ppv, pv; kwargs...)
-    nt = real_arrays(CmdstanJ.namedtuple(r; warmup = part, by_chain = true);
+    nt = real_arrays(CmdstanJ.all_variables(r; warmup = part, by_chain = true);
                      warn = part !== :only)
     posterior, gs = groups(nt, llv, ppv, pv)
     from_namedtuple(posterior; gs..., kwargs...)

@@ -141,20 +141,27 @@ end
 declared_type(r::StanResult, name) = get(declared_types(r), name, nothing)
 
 """
-    stan_variables(r::StanResult; warmup = false) -> NamedTuple
+    stan_variables(r::StanResult; warmup = false, include_internals = false,
+                   by_chain = false) -> NamedTuple
 
-Every program variable (not the `__` columns), each as from
-[`stan_variable`](@ref).
+Every program variable, each as from [`stan_variable`](@ref), in one
+`NamedTuple`.
+
+* `include_internals = true`: also CmdStan's `__` columns (`lp__`,
+  `treedepth__`, …); `treedepth__`, `n_leapfrog__` and similar are `Int`,
+  `divergent__` is `Bool`.
+* `by_chain = false`: each value is `(ndraws, dims...)` with chains stacked
+  (v10's `:namedtuple`, but with draws first).
+* `by_chain = true`: each value is `(draws, chains, dims...)` (v10's
+  `:permuted_namedtuples`).
+
+Variables declared `int` are `Int` (also inside tuples). For `Optimize`,
+each value is the optimum (the last row), as from `stan_variable`.
 """
-function stan_variables(r::StanResult; warmup::Union{Bool,Symbol} = false)
-    data = stacked_data(r; warmup)
-    vars = filter(v -> !is_method_column(v.name), stan_csvs(r)[1].variables)
-    types = declared_types(r)
-    vals = map(vars) do v
-        x = extract(v, data; type = get(types, v.name, nothing))
-        r.method isa Optimize ? optimum(x) : x
-    end
-    NamedTuple{Tuple(Symbol(v.name) for v in vars)}(Tuple(vals))
+function stan_variables(r::StanResult; warmup::Union{Bool,Symbol} = false,
+        include_internals::Bool = false, by_chain::Bool = false)
+    nt = all_variables(r; warmup, include_internals, by_chain = by_chain && !(r.method isa Optimize))
+    r.method isa Optimize ? map(optimum, nt) : nt
 end
 
 """
@@ -303,22 +310,9 @@ const INT_COLUMNS = (:treedepth__, :n_leapfrog__, :path__, :converged__)
 typed_column(name::Symbol, x) =
     name in INT_COLUMNS ? round.(Int, x) : name === :divergent__ ? collect(Bool, x .!= 0) : x
 
-"""
-    namedtuple(r::StanResult; warmup = false, by_chain = false,
-               include_internals = true) -> NamedTuple
-
-Program variables and (with `include_internals`) CmdStan's `__` columns in
-one `NamedTuple`.
-
-* `by_chain = false`: each value is `(ndraws, dims...)` with chains stacked,
-  as from [`stan_variable`](@ref) (v10's `:namedtuple`).
-* `by_chain = true`: each value is `(draws, chains, dims...)` (v10's
-  `:permuted_namedtuples`).
-
-Variables declared `int` are `Int` (also inside tuples). `treedepth__`,
-`n_leapfrog__` and similar columns are `Int`, `divergent__` is `Bool`.
-"""
-function namedtuple(r::StanResult; warmup::Union{Bool,Symbol} = false,
+# Every variable over all rows (also for Optimize): stan_variables without
+# picking the optimum. Used by the DataFrame and InferenceObjects extensions.
+function all_variables(r::StanResult; warmup::Union{Bool,Symbol} = false,
         by_chain::Bool = false, include_internals::Bool = true)
     csvs = stan_csvs(r)
     data = stacked_data(r; warmup)

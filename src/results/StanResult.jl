@@ -5,7 +5,7 @@ What one `stan(model, method)` call produced: the commands, return codes and
 the files CmdStan wrote. Each run has its own `run_id`, so later runs never
 overwrite the files of an earlier result.
 
-Read it with `draws`, `stan_variable(s)`, `namedtuple`, `table` and the
+Read it with `draws`, `stan_variable(s)`, `table` and the
 other readers, or convert it with the extensions (`DataFrame`, `Chains`,
 `inferencedata`).
 

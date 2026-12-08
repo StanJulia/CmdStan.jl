@@ -19,7 +19,7 @@ StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
 | 5 migration and release | **in progress**: compatibility package started, examples ported, v10 input cases in tests | |
 | 6 later / optional | open | |
 
-254 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
+256 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
 skipped when CmdStan is not found. Known issues are collected in section 7.
 
 ---
@@ -95,7 +95,7 @@ src/
   results/StanResult.jl    StanResult, StanRunError
   results/variables.jl     StanVariable, parse_variables, extract
   results/csv.jl           read_stan_csv -> StanCSV (data + header metadata)
-  results/read.jl          draws, stan_variable(s), namedtuple, table,
+  results/read.jl          draws, stan_variable(s), table,
                            stan_metadata, metric, stan_summary, …
   chaining.jl              results and Julia values as method inputs
   quap.jl                  quap, QuapResult
@@ -224,8 +224,9 @@ Notes from phase 2:
   (`print = true` also shows its report). CmdStan 2.40's `stansummary` hangs
   on complex columns, so they are removed from copies it reads.
 * **Fixed (phase 1):** a relative `tmpdir` broke compilation.
-* **NamedTuples (core):** `namedtuple(r; by_chain, include_internals)`
-  covers v10's `:namedtuple` and `:permuted_namedtuples`. Integer `__`
+* **NamedTuples (core):** `stan_variables(r; by_chain, include_internals)`
+  covers v10's `:namedtuple` and `:permuted_namedtuples` (a separate
+  `namedtuple` function was dropped: NamedTupleTools exports that name). Integer `__`
   columns are `Int`, and `divergent__` is `Bool` (also in `table`).
 * **Extensions:**
   * DataFrames: `DataFrame(r; nested, warmup)`. Flat by default
@@ -336,10 +337,11 @@ Settled:
 
 | Topic | Decision |
 |---|---|
-| Integer variables | `Int` for values declared `int` (also tuple elements), from `stanc --info`, in `stan_variable(s)`, `namedtuple`, `table`/`DataFrame` and `inferencedata`; `draws`, `Chains` and `variational_params` stay `Float64` |
+| Integer variables | `Int` for values declared `int` (also tuple elements), from `stanc --info`, in `stan_variable(s)`, `table`/`DataFrame` and `inferencedata`; `draws`, `Chains` and `variational_params` stay `Float64` |
 | NamedTuple layout | draws first: `(ndraws, dims...)`, `by_chain = true` gives `(draws, chains, dims...)`, as CmdStanPy, ArviZ/InferenceObjects and MCMCChains. No `layout` keyword; the compat layer permutes to v10's dims first |
 | Default `num_samples` | CmdStan's: 1000 warmup and 1000 draws per chain (method fields default to `nothing`); with 4 chains, 4000 draws, as v10, CmdStanPy and cmdstanr. `quap` keeps `draws = 4000` for its Laplace step, as StanQuap |
 | Name | **CmdstanJ**, a new registered package (not Stan.jl 11.0): nobody's upgrade breaks, and the name says it drives CmdStan, like CmdStanPy and CmdStanR. Stan.jl stays at v10, bug fixes only, pointing to CmdstanJ |
+| Name clashes | Checked against DataFrames, MCMCChains, StatsBase, Distributions, InferenceObjects, CSV, Base, NamedTupleTools and StatisticalRethinking. `namedtuple` (NamedTupleTools, 37 notebook files) folded into `stan_variables(; include_internals, by_chain)`. `Laplace` (also a Distributions distribution) kept, as CmdStan's method name; docs show `using CmdstanJ: Laplace` / `CmdstanJ.Laplace`. `quap` (StatisticalRethinking's `quap(df)`) kept; fixed on StatisticalRethinking's side when it moves to CmdstanJ |
 | Minimum CmdStan | 2.40, one floor (`MIN_CMDSTAN`), the version tested. Below it features break quietly: per-chain `fitted_params` lists (2.37), rank-normalized `stansummary` columns (2.36), `bin/diagnose` percentages (2.37), unconstrained `log_prob` order (2.39), GQ chain ids (2.40). Raised only for a reason |
 | Default chains | 4 for `Sample` (as v10, CmdStanPy, cmdstanr), in parallel: `:cmdstan` with `num_threads = num_chains`, or `:processes` for an executable without `STAN_THREADS`. Models build with `STAN_THREADS` unless `cpp_options` says `false`, which now leaves the make variable undefined (CmdStan tests `ifdef`, so `STAN_THREADS=false` used to turn threads on) |
 | Result format | `StanResult` + readers + Tables.jl interface; formats via NamedTuples (core) and extensions |

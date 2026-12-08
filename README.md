@@ -51,7 +51,7 @@ Results read straight into Julia:
 draws(fit)                 # draws × columns × chains
 stan_variable(fit, :theta) # shaped as declared, chains stacked
 stan_variables(opt)        # optimum values as a NamedTuple
-namedtuple(fit)            # variables and sampler columns in one NamedTuple
+stan_variables(fit; include_internals = true, by_chain = true)  # with __ columns, per chain
 stan_summary(fit)          # CmdStan's stansummary as a table
 sampler_diagnostics(fit)   # bin/diagnose's checks as values; .ok is the verdict
 

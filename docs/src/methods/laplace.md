@@ -8,6 +8,10 @@ fast approximate posterior, and the basis of [`quap`](../chaining.md#quap).
 The examples use the bernoulli model `m` and `data` from the
 [Sample page](sample.md).
 
+Distributions.jl also exports a `Laplace` (the distribution). With both
+packages loaded, say which one you mean: `using CmdstanJ: Laplace`, or
+write `CmdstanJ.Laplace(…)` (and `Distributions.Laplace(…)`).
+
 ```julia
 opt = stan(m, Optimize(jacobian = true); data)
 lap = stan(m, Laplace(mode = opt, draws = 2000); data, seed = 1)

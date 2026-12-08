@@ -18,7 +18,7 @@ use `groupby(DataFrame(r), :chain)`.
 """
 function DataFrames.DataFrame(r::StanResult; warmup::Bool = false, nested::Bool = false)
     (nested && !(r.method isa Diagnose)) || return DataFrames.DataFrame(CmdstanJ.table(r; warmup))
-    nt = CmdstanJ.namedtuple(r; warmup)
+    nt = CmdstanJ.all_variables(r; warmup)
     nrows = size(first(nt), 1)
     nch = length(stan_csvs(r))
     n = nrows ÷ nch

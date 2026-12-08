@@ -319,9 +319,9 @@ end
     @test t.theta == sv.theta
     @test Tables.istable(s) && Tables.columns(s).theta == sv.theta
 
-    nt = namedtuple(s)
+    nt = stan_variables(s; include_internals = true)
     @test nt.theta == sv.theta && nt.treedepth__ isa Vector{Int} && nt.divergent__ isa Vector{Bool}
-    ntc = namedtuple(s; by_chain = true, include_internals = false)
+    ntc = stan_variables(s; by_chain = true)
     @test size(ntc.b) == (50, 2, 2) && !haskey(ntc, :lp__)
     @test ntc.b[:, 2, 1] == sv.b[51:100, 1]
     @test eltype(t.treedepth__) == Int && eltype(t.divergent__) == Bool
@@ -356,6 +356,9 @@ end
     @test stan_variable(o, :theta) isa Float64 && 0.3 < stan_variable(o, :theta) < 0.7
     @test stan_variable(o, :M) == [1 2; 3 4]
     @test stan_variable(o, :yr) isa Int
+    ov = stan_variables(o; include_internals = true)
+    @test ov.theta == stan_variable(o, :theta) && ov.lp__ isa Float64
+    @test stan_variables(o; by_chain = true).theta isa Float64
     oi = stan(m, Optimize(save_iterations = true); data)
     @test size(draws(oi), 1) > 1
     @test stan_variable(oi, :theta) == draws(oi)[end, 3, 1]

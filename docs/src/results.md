@@ -12,7 +12,7 @@ stan_variable(fit, :b)         # (4000, 2): chains stacked, shaped as declared
 stan_variables(fit)            # NamedTuple of every program variable
 method_variables(fit)          # lp__, accept_stat__, … each draws × chains
 stan_metadata(fit)             # config, stepsize, inv_metric, timing per chain
-namedtuple(fit)                # variables and __ columns in one NamedTuple
+stan_variables(fit; include_internals = true)   # with the __ columns too
 table(fit)                     # column table with chain and draw columns
 stan_summary(fit)              # CmdStan's stansummary as a column table
 sampler_diagnostics(fit)       # bin/diagnose checks as values (.ok, .divergent, …)
@@ -34,7 +34,7 @@ sampler_diagnostics(fit)       # bin/diagnose checks as values (.ok, .divergent,
 | `tuple(real, array[2] int) t` | `Vector{Tuple{Float64, Vector{Int}}}`, e.g. `(0.4, [1, 2])` |
 
 Values declared `int` (also inside tuples) are `Int` in `stan_variable(s)`,
-`namedtuple`, `table`, `DataFrame` and `inferencedata`; the types come from
+`table`, `DataFrame` and `inferencedata`; the types come from
 the program (`stanc --info`). `draws(fit)` and `Chains(fit)` stay one
 `Float64` array, and so does `variational_params` (a mean can be fractional).
 
@@ -52,14 +52,17 @@ the program (`stanc --info`). `draws(fit)` and `Chains(fit)` stay one
 
 ## NamedTuples
 
-`namedtuple(fit)` holds every program variable and CmdStan's `__` columns
-(`include_internals = false` leaves those out). `treedepth__`, `n_leapfrog__`
-and similar columns are `Int`, `divergent__` is `Bool`.
+`stan_variables(fit)` holds every program variable;
+`include_internals = true` adds CmdStan's `__` columns (`treedepth__`,
+`n_leapfrog__` and similar are `Int`, `divergent__` is `Bool`).
 
 | Call | Each value | v10 format |
 |---|---|---|
-| `namedtuple(fit)` | `(ndraws, dims...)`, chains stacked | `:namedtuple` |
-| `namedtuple(fit; by_chain = true)` | `(draws, chains, dims...)` | `:permuted_namedtuples` |
+| `stan_variables(fit)` | `(ndraws, dims...)`, chains stacked | `:namedtuple` |
+| `stan_variables(fit; by_chain = true)` | `(draws, chains, dims...)` | `:permuted_namedtuples` |
+
+There is no `namedtuple` function: that name belongs to NamedTupleTools,
+which many notebooks load.
 
 Draws come first, as in CmdStanPy, ArviZ and MCMCChains. v10 put them last:
 its `nt.b` for `vector[2] b` was `(2, 4000)`, so v10's `mean(nt.b, dims = 2)`
