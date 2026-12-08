@@ -45,3 +45,23 @@ end
 
 "Add a sub-argument header (e.g. `adapt`) only when one of its args is set."
 group(header::String, args::Vector{String}) = isempty(args) ? String[] : [header; args]
+
+# File arguments (Laplace mode, GenerateQuantities fitted_params, LogProb
+# params) may hold Julia values; `stan` turns them into files first
+# (`prepare_method`). `cmdline` alone accepts paths only.
+input_path(::Nothing, field) = nothing
+input_path(x::AbstractString, field) = String(x)
+input_path(x, field) = throw(ArgumentError(
+    "`$field` holds a $(typeof(x)); stan() writes that to a file, but cmdline() needs a path"))
+
+"""
+    prepare_method(method, model, base) -> StanMethod
+
+Hook run by `stan` before building the command: write Julia values held by
+the method (results, NamedTuples, vectors) to files under `base` and return a
+method holding paths. The default returns the method unchanged.
+"""
+prepare_method(m::StanMethod, model, base) = m
+
+"Number of chains a method's inputs fix (e.g. GenerateQuantities files), or `nothing`."
+implied_chains(::StanMethod) = nothing

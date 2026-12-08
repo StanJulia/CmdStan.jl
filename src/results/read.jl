@@ -25,12 +25,9 @@ end
 read_outputs(r::StanResult) = [read_stan_csv(f) for f in r.output_files]
 
 function read_outputs(r::StanResult{GenerateQuantities})
-    fitted = r.method.fitted_params
-    fitted === nothing && error("GenerateQuantities result has no fitted_params")
+    fitted = fitted_files(r.method.fitted_params)    # one per chain
     map(enumerate(r.output_files)) do (i, f)
-        ff = length(r.output_files) > 1 && isfile(chain_file(fitted, i)) ?
-             chain_file(fitted, i) : fitted
-        join_gq(read_stan_csv(ff), read_stan_csv(f))
+        join_gq(read_stan_csv(fitted[min(i, length(fitted))]), read_stan_csv(f))
     end
 end
 

@@ -17,7 +17,7 @@ data = (N = 10, y = [0, 1, 0, 0, 0, 0, 0, 0, 0, 1])
 m   = StanModel("bernoulli", src)                       # compile once
 fit = stan(m, Sample(num_samples = 500); data, num_chains = 4)
 opt = stan(m, Optimize(jacobian = true); data)
-lap = stan(m, Laplace(mode = opt.output_files[1], draws = 1000); data)
+lap = stan(m, Laplace(mode = opt, draws = 1000); data)
 pf  = stan(m, Pathfinder(num_paths = 4); data)
 
 cmdline(m, Sample(delta = 0.95))   # inspect the command without running it
@@ -55,4 +55,9 @@ Chains(fit)                     # using MCMCChains
 inferencedata(fit)              # using InferenceObjects
 ```
 
-Status: **phase 3** (reading results) done. Windows is untested. See [docs/src/plan.md](docs/src/plan.md); method help is in [docs/src/methods](docs/src/methods).
+Results feed other methods: `Laplace(mode = opt)`,
+`GenerateQuantities(fitted_params = fit)`, `init = pathfinder_result`,
+`LogProb(constrained_params = (theta = 0.3,))`, and `quap(m; data)` (Optimize
++ Laplace, replacing StanQuap.jl). See [docs/src/chaining.md](docs/src/chaining.md).
+
+Status: **phase 4** (method chaining) done. Windows is untested. See [docs/src/plan.md](docs/src/plan.md); method help is in [docs/src/methods](docs/src/methods).

@@ -2,11 +2,15 @@
     LogProb(; constrained_params | unconstrained_params, jacobian = nothing)
 
 CmdStan `method=log_prob`: log density (up to a constant) and gradient at the
-parameter values in a JSON file. Set exactly one of the two files:
-`constrained_params` holds named values (`{"theta": 0.3}`);
-`unconstrained_params` holds one flat array (`{"params_r": [-0.847]}`).
+given parameter values. Set exactly one of:
 
-    lp = stan(model, LogProb(constrained_params = "theta.json"); data)
+* `constrained_params`: a `NamedTuple`/`Dict` of values (`(theta = 0.3,)`),
+  a result with draws (one lp/gradient row per draw of its single output
+  file), or a path to a JSON file or Stan CSV
+* `unconstrained_params`: a `Vector` of unconstrained values, or a JSON file
+  holding `{"params_r": [...]}`
+
+    lp = stan(model, LogProb(constrained_params = (theta = 0.3,)); data)
 
 * `jacobian` (true)
 
@@ -14,8 +18,8 @@ Output: `lp__`, `g_…` (gradient with respect to the unconstrained parameters).
 See `docs/src/methods/log_prob.md`.
 """
 Base.@kwdef struct LogProb <: StanMethod
-    unconstrained_params::Union{Nothing,String} = nothing
-    constrained_params::Union{Nothing,String} = nothing
+    unconstrained_params::Any = nothing
+    constrained_params::Any = nothing
     jacobian::Union{Nothing,Bool} = nothing
 end
 
@@ -24,7 +28,9 @@ method_name(::LogProb) = "log_prob"
 function method_args(l::LogProb)
     (l.unconstrained_params === nothing) ⊻ (l.constrained_params === nothing) ||
         throw(ArgumentError("LogProb: set exactly one of unconstrained_params / constrained_params"))
-    kvs(l, :unconstrained_params, :constrained_params, :jacobian)
+    [kv(:unconstrained_params, input_path(l.unconstrained_params, "unconstrained_params"));
+     kv(:constrained_params, input_path(l.constrained_params, "constrained_params"));
+     kv(:jacobian, l.jacobian)]
 end
 
 min_cmdstan_version(::LogProb) = v"2.31.0"

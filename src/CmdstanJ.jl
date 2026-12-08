@@ -18,6 +18,7 @@ using JSON
 using SHA: SHA
 using Scratch: @get_scratch!
 import Tables
+import Random
 
 include("cmdstan/home.jl")
 include("model/StanModel.jl")
@@ -41,6 +42,9 @@ include("results/variables.jl")
 include("results/csv.jl")
 include("results/read.jl")
 
+include("chaining.jl")
+include("quap.jl")
+
 export
     # CmdStan installation
     cmdstan_home, set_cmdstan_home!, cmdstan_version,
@@ -59,6 +63,8 @@ export
     read_stan_csv, StanCSV, StanVariable, parse_variables, read_diagnose,
     draws, column_names, stan_variable, stan_variables, method_variables,
     variational_params, stan_metadata, metric, cmdstan_config, table, stan_summary, namedtuple,
+    # Quadratic approximation
+    quap, QuapResult,
     # Implemented by package extensions
     inferencedata
 

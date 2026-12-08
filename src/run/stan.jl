@@ -11,7 +11,10 @@ Run any CmdStan method on a compiled model.
   With `check_data = true` it is first checked against the program's `data`
   block (see [`check_data`](@ref)).
 * `init`: the same kinds as `data`, a number (CmdStan's uniform init radius),
-  or a `Vector` of `Dict`/`NamedTuple` with one entry per chain.
+  a `Vector` of `Dict`/`NamedTuple` with one entry per chain, or an earlier
+  result: each chain starts at a different random draw of a `Pathfinder`,
+  `Laplace`, `Variational` or `Sample` result (reproducible with `seed`),
+  or at the optimum of an `Optimize` result.
 * `chains`: how `num_chains` chains run, for methods that have chains
   (`Sample`, `GenerateQuantities`).
   * `:cmdstan` (default): one CmdStan process using its own `num_chains`,
@@ -23,6 +26,9 @@ Run any CmdStan method on a compiled model.
   `:processes`, each line starts with its chain number.
 * `async = true`: start the run and return a [`StanRun`](@ref) at once.
   `fetch(run)` waits and gives the `StanResult`; `kill(run)` cancels it.
+* Methods can take earlier results as inputs (`Laplace(mode = opt)`,
+  `GenerateQuantities(fitted_params = fit)`, `LogProb(constrained_params = …)`);
+  `stan` writes them to files first.
 * `throw_on_error = true`: if CmdStan fails, throw a [`StanRunError`](@ref)
   showing the end of CmdStan's output. With `false`, return the `StanResult`,
   and check it with `success(result)`.
@@ -48,12 +54,19 @@ function stan(model::StanModel, method::StanMethod = Sample();
     check_cmdstan_version(model, method)
     check_data && CmdstanJ.check_data(model, data)
 
+    run_id, base = reserve_run(model, method_name(method))
+    method = prepare_method(method, model, base)
+    implied = implied_chains(method)
+    if implied !== nothing
+        num_chains in (1, implied) || throw(ArgumentError(
+            "num_chains = $num_chains, but the inputs of method=$(method_name(method)) have $implied chain(s)"))
+        num_chains = implied
+    end
     nchains = supports_chains(method) ? num_chains : 1
     procs_mode = chains === :processes && nchains > 1
-    run_id, base = reserve_run(model, method_name(method))
 
     data_file = write_input(data, base * "_data.json")
-    init_arg, init_files = write_inits(init, base, nchains)
+    init_arg, init_files = write_inits(init, base, nchains; model, seed)
 
     output_file = base * ".csv"
     diag_file = output.diagnostic_file ? base * "_diagnostic.csv" : nothing
@@ -62,7 +75,7 @@ function stan(model::StanModel, method::StanMethod = Sample();
 
     if procs_mode
         cmds = [cmdline(model, method; common..., id = i,
-                    init = init isa AbstractVector ? init_files[i] : init_arg,
+                    init = length(init_files) == nchains ? init_files[i] : init_arg,
                     output_file = chain_file(output_file, i),
                     diagnostic_file = diag_file === nothing ? nothing : chain_file(diag_file, i),
                     profile_file = prof_file === nothing ? nothing : chain_file(prof_file, i))
@@ -126,11 +139,14 @@ mutable struct StanRun
 end
 
 function Base.fetch(r::StanRun)
-    try
-        fetch(r.task)
+    # Throw the task's own error outside the `catch`, so it is not shown
+    # again as the cause of a TaskFailedException.
+    err = try
+        return fetch(r.task)
     catch e
-        e isa TaskFailedException ? throw(e.task.exception) : rethrow()
+        e isa TaskFailedException ? e.task.exception : rethrow()
     end
+    throw(err)
 end
 Base.wait(r::StanRun) = (fetch(r); nothing)
 Base.istaskdone(r::StanRun) = istaskdone(r.task)
@@ -202,22 +218,44 @@ returncode(p::Base.Process) = p.termsignal != 0 ? -Int(p.termsignal) : Int(p.exi
 write_input(::Nothing, path) = nothing
 write_input(file::AbstractString, path) = (isfile(file) || error("file not found: $file"); file)
 function write_input(x::Union{AbstractDict,NamedTuple}, path)
-    open(io -> JSON.print(io, x), path, "w")
+    open(io -> JSON.print(io, stan_json(x)), path, "w")
     path
 end
+
+"""
+    stan_json(x)
+
+Convert Julia values to the JSON layout CmdStan reads:
+
+* matrices and higher arrays become nested arrays by *row* (`M[i][j]`);
+  JSON.jl on its own writes a `Matrix` by columns, which Stan would read
+  transposed
+* complex numbers become `[re, im]`
+* tuples become objects with keys `"1"`, `"2"`, …
+* `Bool` becomes `0`/`1`
+"""
+stan_json(x::Union{AbstractDict,NamedTuple}) =
+    Dict{String,Any}(string(k) => stan_json(v) for (k, v) in pairs(x))
+stan_json(x::AbstractVector) = [stan_json(v) for v in x]
+stan_json(x::AbstractArray) =
+    [stan_json(x[i, ntuple(_ -> Colon(), ndims(x) - 1)...]) for i in axes(x, 1)]
+stan_json(x::Complex) = [real(x), imag(x)]
+stan_json(x::Tuple) = Dict{String,Any}(string(i) => stan_json(v) for (i, v) in enumerate(x))
+stan_json(x::Bool) = Int(x)
+stan_json(x) = x
 
 """
 `init` → (argument for `cmdline`, init files written). A `Vector` of
 Dict/NamedTuple becomes `<base>_init_<i>.json`, one per chain. CmdStan's own
 `num_chains` finds those by itself when given `<base>_init.json`.
 """
-write_inits(::Nothing, base, n) = (nothing, String[])
-write_inits(x::Real, base, n) = (x, String[])
-function write_inits(x, base, n)
+write_inits(::Nothing, base, n; kw...) = (nothing, String[])
+write_inits(x::Real, base, n; kw...) = (x, String[])
+function write_inits(x, base, n; kw...)
     f = write_input(x, base * "_init.json")
     (f, [f])
 end
-function write_inits(x::AbstractVector, base, n)
+function write_inits(x::AbstractVector, base, n; kw...)
     all(i -> i isa Union{AbstractDict,NamedTuple}, x) || throw(ArgumentError(
         "init as a Vector must hold one Dict or NamedTuple per chain"))
     length(x) == n || throw(ArgumentError(

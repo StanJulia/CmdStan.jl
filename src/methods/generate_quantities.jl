@@ -2,20 +2,26 @@
     GenerateQuantities(; fitted_params)
 
 CmdStan `method=generate_quantities`: run the generated quantities block on
-existing draws. `fitted_params` is a Stan CSV, or a comma-separated list of
-one CSV per chain (pass a matching `num_chains` to `stan`).
+existing draws. `fitted_params` is one of:
 
-    gq = stan(model, GenerateQuantities(fitted_params = join(fit.output_files, ","));
-              data, num_chains = length(fit.output_files))
+* a result with draws (`Sample`, `Pathfinder`, `Laplace`, `Variational`):
+  one chain per output file of that result, run by one CmdStan process
+* a `Vector` of Stan CSV paths, one per chain
+* a Stan CSV path, or a comma-separated list of them
+
+`stan` sets `num_chains` to the number of files.
+
+    fit = stan(model, Sample(); data, num_chains = 4)
+    gq  = stan(model, GenerateQuantities(fitted_params = fit); data)
 
 Output: one CSV per chain with only the generated quantities, row-aligned
-with the input draws. See `docs/src/methods/generate_quantities.md`.
+with the input draws. The readers join them with the fitted draws. See `docs/src/methods/generate_quantities.md`.
 """
 Base.@kwdef struct GenerateQuantities <: StanMethod
-    fitted_params::String
+    fitted_params::Any
 end
 
 method_name(::GenerateQuantities) = "generate_quantities"
 supports_chains(::GenerateQuantities) = true
 
-method_args(g::GenerateQuantities) = kv(:fitted_params, g.fitted_params)
+method_args(g::GenerateQuantities) = kv(:fitted_params, input_path(g.fitted_params, "fitted_params"))

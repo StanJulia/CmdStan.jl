@@ -107,6 +107,16 @@ end
     @test S.extract(byname["n"], data)[2] == (21.0, (22.0, 23.0))
 end
 
+@testset "Stan JSON layout (no CmdStan needed)" begin
+    j = S.stan_json((M = [1 2 3; 4 5 6], z = 1 + 2im, t = (1, [1 2; 3 4]), b = true,
+                     A = reshape(1:8, 2, 2, 2), v = [1.0, 2.0]))
+    @test j["M"] == [[1, 2, 3], [4, 5, 6]]           # rows, not columns
+    @test j["z"] == [1, 2] && j["b"] === 1 && j["v"] == [1.0, 2.0]
+    @test j["t"] == Dict("1" => 1, "2" => [[1, 2], [3, 4]])
+    @test j["A"][1][2] == [3, 7]                       # A[1, 2, :]
+    @test_throws ArgumentError S.method_args(Laplace(mode = (theta = 0.5,)))
+end
+
 home = try cmdstan_home() catch; "" end
 if isempty(home) || !isdir(home)
     @info "CmdStan not found: skipping end-to-end tests"
@@ -359,6 +369,79 @@ end
     @test_throws ArgumentError draws(d)
     @test DataFrame(d).param_idx == [0, 1, 2]
     @test_throws ArgumentError inferencedata(o)
+end
+
+@testset "method chaining and quap" begin
+    m = StanModel("chain", """
+    data { int N; array[N] int y; matrix[2, 3] X; }
+    parameters { real<lower=0,upper=1> theta; vector[2] b; }
+    model { y ~ bernoulli(theta); b ~ normal(0, 1); }
+    generated quantities {
+      real x12 = X[1, 2]; real x21 = X[2, 1];
+      int yr = bernoulli_rng(theta);
+    }
+    """)
+    data = (N = 4, y = [0, 1, 0, 1], X = [1 2 3; 4 5 6])
+    fit = stan(m, Sample(num_samples = 100); data, num_chains = 3, seed = 1)
+    # Matrices reach Stan by row
+    @test all(==(2), stan_variable(fit, :x12)) && all(==(4), stan_variable(fit, :x21))
+
+    # Laplace from an Optimize result; jacobian follows the optimization
+    opt = stan(m, Optimize(jacobian = true); data)
+    lap = stan(m, Laplace(mode = opt, draws = 50); data, seed = 1)
+    @test lap.method.jacobian === true && lap.method.mode == opt.output_files[1]
+    @test size(stan_variable(lap, :b)) == (50, 2)
+    opt0 = stan(m, Optimize(save_iterations = true); data)
+    lap0 = stan(m, Laplace(mode = opt0, draws = 10); data)
+    @test lap0.method.jacobian === false && endswith(lap0.method.mode, "_mode.json")
+    @test success(stan(m, Laplace(mode = (theta = 0.5, b = [0.0, 0.0]), draws = 10); data))
+    @test_throws ArgumentError stan(m, Laplace(mode = fit); data)
+
+    # Generated quantities on every chain of a fit
+    gq = stan(m, GenerateQuantities(fitted_params = fit); data, seed = 2)
+    @test length(gq.output_files) == 3 && size(draws(gq), 3) == 3
+    @test stan_variable(gq, :theta) == stan_variable(fit, :theta)
+    gq2 = stan(m, GenerateQuantities(fitted_params = fit.output_files[1:2]); data)
+    @test length(gq2.output_files) == 2
+    @test_throws ArgumentError stan(m, GenerateQuantities(fitted_params = fit); data, num_chains = 2)
+    @test_throws ArgumentError stan(m, GenerateQuantities(fitted_params = opt); data)
+
+    # Inits from earlier results
+    pf = stan(m, Pathfinder(); data, seed = 1)
+    s1 = stan(m, Sample(num_samples = 10); data, num_chains = 4, init = pf, seed = 7)
+    s2 = stan(m, Sample(num_samples = 10); data, num_chains = 4, init = pf, seed = 7)
+    @test length(s1.init_files) == 4 && read.(s1.init_files, String) == read.(s2.init_files, String)
+    @test length(unique(read.(s1.init_files, String))) == 4
+    so = stan(m, Sample(num_samples = 10); data, num_chains = 2, init = opt, chains = :processes)
+    @test success(so) && read(so.init_files[1], String) == read(so.init_files[2], String)
+    @test_throws ArgumentError stan(m, Sample(); data, init = stan(m, Diagnose(); data))
+
+    # LogProb on Julia values and on draws
+    lp = table(stan(m, LogProb(constrained_params = (theta = 0.3, b = [0.1, 0.2])); data))
+    @test lp.g_theta == [1.2]
+    lpu = table(stan(m, LogProb(unconstrained_params = [0.0, 0.1, 0.2]); data))
+    @test length(lpu.lp__) == 1
+    @test length(table(stan(m, LogProb(constrained_params = pf); data)).lp__) == 1000
+    @test_throws ArgumentError stan(m, LogProb(constrained_params = fit); data)
+
+    # quap
+    hsrc = """
+    data { int N; vector[N] h; }
+    parameters { real mu; real<lower=0,upper=50> sigma; }
+    model { mu ~ normal(178, 20); sigma ~ uniform(0, 50); h ~ normal(mu, sigma); }
+    """
+    h = 154.6 .+ 7.7 .* [-1.2, 0.3, 0.9, -0.4, 1.5, 0.1, -0.8, 0.6, -1.9, 1.1,
+                          0.2, -0.3, 0.7, -0.6, 1.3, -1.0, 0.4, -0.2, 0.8, -1.4]
+    hdata = (N = length(h), h = h)
+    q = quap("heights", hsrc; data = hdata, init = (mu = 150.0, sigma = 10.0), seed = 1)
+    @test q.converged && keys(q.coef) == (:mu, :sigma) && q.names == ["mu", "sigma"]
+    @test isapprox(q.coef.mu, sum(h) / length(h); atol = 0.5)   # prior pulls it a little
+    @test size(q.vcov) == (2, 2) && 1 < sqrt(q.vcov[1, 1]) < 2.5
+    @test size(draws(q.laplace), 1) == 4000
+    @test occursin("mode", sprint(show, q))
+    # From a bad start the optimizer can end on sigma's bound; the error says so.
+    err = try quap("heights", hsrc; data = hdata, seed = 1); nothing catch e; e end
+    @test err === nothing || (err isa StanRunError && occursin("Hint", sprint(showerror, err)))
 end
 end
 

@@ -9,19 +9,19 @@ The examples use the bernoulli model `m` and `data` from the
 [Sample page](sample.md).
 
 ```julia
-write("theta.json", """{"theta": 0.3}""")
-lp = stan(m, LogProb(constrained_params = "theta.json"); data)
+lp = stan(m, LogProb(constrained_params = (theta = 0.3,)); data)
+table(lp)        # (chain, draw, lp__, g_theta)
 ```
 
 ## Settings
 
-Set **exactly one** of the two parameter files. Setting neither or both
-raises an `ArgumentError`.
+Set **exactly one** of the two. Setting neither or both raises an
+`ArgumentError`.
 
 | Field | CmdStan default | Meaning |
 |---|---|---|
-| `constrained_params` | — | JSON file: parameter values on their natural (constrained) scale |
-| `unconstrained_params` | — | JSON file `{"params_r": [...]}`: one flat array of all unconstrained values, in declaration order |
+| `constrained_params` | — | Values on their natural (constrained) scale: a `NamedTuple`/`Dict`, a JSON file, or draws (a result with one output file, or a Stan CSV) giving one row per draw |
+| `unconstrained_params` | — | A `Vector` of all unconstrained values in declaration order, or a JSON file `{"params_r": [...]}` |
 | `jacobian` | true | Include the Jacobian of the constraining transforms |
 
 ## Output
@@ -40,16 +40,17 @@ and `false` for the one that `Optimize()` maximizes as an MLE.
 
 ```julia
 # Without the Jacobian adjustment
-stan(m, LogProb(constrained_params = "theta.json", jacobian = false); data)
+stan(m, LogProb(constrained_params = (theta = 0.3,), jacobian = false); data)
 
 # Unconstrained input: a flat `params_r` array, not named values.
 # theta = 0.3 is logit(0.3) ≈ -0.8473 on the unconstrained scale.
-write("u.json", """{"params_r": [-0.8473]}""")
-stan(m, LogProb(unconstrained_params = "u.json"); data)
+stan(m, LogProb(unconstrained_params = [-0.8473]); data)
+
+# lp and gradient at every Pathfinder draw
+pf = stan(m, Pathfinder(); data)
+stan(m, LogProb(constrained_params = pf); data)
 ```
 
 ## Differences from v10
 
-v10 has no `log_prob` support. Plan phase 4 adds passing values directly,
-e.g. `LogProb(constrained_params = (theta = 0.3,))`, with the JSON written
-automatically.
+v10 has no `log_prob` support.

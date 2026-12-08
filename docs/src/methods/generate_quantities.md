@@ -12,16 +12,16 @@ in the test suite.
 ```julia
 fit = stan(m, Sample(); data, num_chains = 4, seed = 1)
 
-gq = stan(m, GenerateQuantities(fitted_params = join(fit.output_files, ","));
-          data, num_chains = 4, seed = 2)
-gq.output_files      # one CSV per chain
+gq = stan(m, GenerateQuantities(fitted_params = fit); data, seed = 2)
+gq.output_files            # one CSV per chain (num_chains is set for you)
+stan_variable(gq, :y_rep)  # read back joined with the fitted draws
 ```
 
 ## Settings
 
 | Field | CmdStan default | Meaning |
 |---|---|---|
-| `fitted_params` | (required) | Stan CSV file(s) with the draws |
+| `fitted_params` | (required) | A result with draws (`Sample`, `Pathfinder`, `Laplace`, `Variational`), a `Vector` of CSV paths, or a CSV path / comma-separated paths |
 
 For several chains, pass `num_chains` to `stan` and either:
 
@@ -47,8 +47,11 @@ reproducible results.
 stan(m, GenerateQuantities(fitted_params = fit.output_files[1]); data, seed = 2)
 
 # Posterior predictive for new data, using the same draws
-stan(m, GenerateQuantities(fitted_params = join(fit.output_files, ","));
-     data = new_data, num_chains = 4)
+stan(m, GenerateQuantities(fitted_params = fit); data = new_data)
+
+# On Pathfinder draws
+pf = stan(m, Pathfinder(); data)
+stan(m, GenerateQuantities(fitted_params = pf); data)
 ```
 
 ## Differences from StanSample.jl (v10)
@@ -56,5 +59,5 @@ stan(m, GenerateQuantities(fitted_params = join(fit.output_files, ","));
 | v10 | v11 |
 |---|---|
 | `stan_generate_quantities(sm, id)`, one chain per call, reusing the model's files | `stan(m, GenerateQuantities(fitted_params = …); data, num_chains)`, all chains in one call |
-| `read_generated_quantities(sm)` | not yet: result reading is plan phase 3 |
-| — | Plan phase 4: `GenerateQuantities(fitted_params = fit)` |
+| `read_generated_quantities(sm)` | `stan_variable(gq, :name)`, `DataFrame(gq)`, … (joined with the fitted draws) |
+| — | `GenerateQuantities(fitted_params = fit)` takes the result directly |

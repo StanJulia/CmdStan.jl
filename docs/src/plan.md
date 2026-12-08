@@ -206,13 +206,33 @@ Notes from phase 2:
 * **Not done:** deleting the copies in StanSample (v10 is frozen per phase 5,
   so they stay). A pure-Julia ESS/R̂ (later).
 
-### Phase 4: method chaining (the payoff of a single package)
-* `Laplace(mode = opt_result)`: take an `Optimize` result directly.
-* `GenerateQuantities(fitted_params = fit)`: one run per chain file.
-* `stan(m, Sample(); init = pathfinder_result)`: draw inits from Pathfinder.
-* `quap(m; data)` rebuilt on Optimize + Laplace, replacing StanQuap.
-* `LogProb` on a Julia vector or NamedTuple of parameter values
-  (write the JSON automatically).
+### Phase 4: method chaining ✅ (done)
+* `Laplace(mode = opt_result)`, also a `NamedTuple`/`Dict` mode. `jacobian`
+  follows the optimization unless set; with `save_iterations` the optimum is
+  written to JSON.
+* `GenerateQuantities(fitted_params = fit)`: one chain per output file in one
+  CmdStan process (comma-separated list), `num_chains` set from the inputs.
+  Also a `Vector` of paths. Works on Sample, Pathfinder, Laplace and
+  Variational draws.
+* `init = result`: a different random draw per chain (Pathfinder, Laplace,
+  Variational, Sample; reproducible with `seed`), or the optimum of an
+  Optimize result. Only the `parameters` are written.
+* `LogProb` on a `NamedTuple`/`Dict` (constrained), a `Vector`
+  (unconstrained), or a result with draws (one row per draw).
+* `quap(m; data, init)` → `QuapResult` (`coef`, `names`, `mode`, `vcov`,
+  `converged`, `optimize`, `laplace`) on Optimize (`jacobian = false`, the
+  rethinking MAP) + Laplace. No Distributions/MonteCarloMeasurements
+  dependency. Failures name the mode found and suggest `init`.
+* Mechanism: method fields that are files may hold Julia values;
+  `prepare_method(method, model, base)` writes them before the command is
+  built, and `implied_chains(method)` fixes `num_chains`. `cmdline` alone
+  still needs paths.
+* **Fixed (phase 0 bug):** JSON input wrote Julia matrices by column, so Stan
+  read square matrices transposed (and rejected others). `stan_json` now
+  writes arrays by row, complex values as `[re, im]` and tuples as
+  `{"1": …, "2": …}`.
+* **Fixed:** a failed run's `StanRunError` was shown twice (once as the cause
+  of a `TaskFailedException`).
 
 ### Phase 5: migration and release
 * Compatibility layer: `SampleModel(name, src)`, `stan_sample(m; kw...)`,

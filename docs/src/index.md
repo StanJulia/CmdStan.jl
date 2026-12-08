@@ -20,6 +20,10 @@ One compiled `StanModel`, every CmdStan method, all run with
 
 See [Reading results](results.md).
 
+## Chaining methods
+
+See [Method chaining](chaining.md): results as inputs to other methods, and `quap`.
+
 ## Roadmap
 
 See the [plan](plan.md).
