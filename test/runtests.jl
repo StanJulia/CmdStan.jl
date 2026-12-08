@@ -155,6 +155,67 @@ end
     err = try StanModel("bad", "parameters { real x } model { }"); "" catch e; e end
     @test err isa StanModelError && occursin("Syntax error", err.message)
 end
+
+@testset "running: run ids, chains, inits, logs, async, errors" begin
+    m = StanModel("bern2", """
+    data { int<lower=0> N; array[N] int<lower=0,upper=1> y; }
+    parameters { real<lower=0,upper=1> theta; }
+    model { y ~ bernoulli(theta); }
+    """)
+    data = (N = 4, y = [0, 1, 0, 1])
+    # One draw with a tiny step and no warmup stays at the init.
+    still = Sample(num_warmup = 0, num_samples = 1, adapt_engaged = false, stepsize = 1e-9)
+    draw(f) = parse(Float64, split(last(filter(!startswith("#"), readlines(f))), ",")[end])
+
+    # Unique files per run
+    r1 = stan(m, still; data)
+    r2 = stan(m, still; data)
+    @test (r1.run_id, r2.run_id) == (1, 2)
+    @test isdisjoint(r1.output_files, r2.output_files) && all(isfile, r1.output_files)
+
+    for ch in (:cmdstan, :processes)
+        r = stan(m, still; data, num_chains = 2, chains = ch,
+                 init = [(theta = 0.1,), (theta = 0.9,)])
+        @test r.chains == ch
+        @test draw.(r.output_files) ≈ [0.1, 0.9] atol = 1e-4
+        @test length(r.log_files) == (ch == :processes ? 2 : 1)
+        @test all(isfile, r.log_files) && length(r.init_files) == 2
+        @test length(r.returncodes) == length(r.cmds) == length(r.log_files)
+    end
+    # No leftover placeholder log for :processes
+    rp = stan(m, still; data, num_chains = 2, chains = :processes)
+    @test !isfile(joinpath(m.tmpdir, "bern2_sample_run$(rp.run_id).log"))
+
+    @test_throws ArgumentError stan(m, still; data, num_chains = 2, init = [(theta = 0.5,)])
+    @test_throws ArgumentError stan(m, still; data, chains = :threads)
+
+    # Logging to the terminal and the log file
+    out = mktemp() do path, io
+        redirect_stdout(io) do
+            stan(m, still; data, num_chains = 2, chains = :processes, show_logging = true)
+        end
+        flush(io); read(path, String)
+    end
+    @test occursin("chain 1: method = sample", out) && occursin("chain 2: id = 2", out)
+
+    # Errors carry CmdStan's message; throw_on_error = false returns the result.
+    err = try stan(m, still; data, init = (theta = 5.0,)); nothing catch e; e end
+    @test err isa StanRunError && occursin("Initialization failed", sprint(showerror, err))
+    @test !success(err.result)
+    r = stan(m, still; data, init = (theta = 5.0,), throw_on_error = false)
+    @test !success(r) && r.returncodes != [0]
+
+    # Async and cancellation
+    job = stan(m, Sample(num_samples = 100); data, async = true)
+    @test job isa StanRun
+    @test success(fetch(job))
+    job = stan(m, Sample(num_samples = 10^8); data, async = true)
+    sleep(0.5)
+    kill(job)
+    err = try fetch(job); nothing catch e; e end
+    @test err isa StanRunError && err.result.cancelled
+    @test istaskdone(job)
+end
 end
 
 end

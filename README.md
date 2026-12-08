@@ -35,5 +35,11 @@ program's `data` block before CmdStan starts.
 Requires CmdStan, found from `ENV["CMDSTAN"]`/`ENV["JULIA_CMDSTAN_HOME"]` or set
 with `set_cmdstan_home!`.
 
-Status: **phase 1** (model and compilation) done. Runs all methods and
+Runs can use one CmdStan process (`chains = :cmdstan`, the default) or one
+process per chain (`chains = :processes`), take per-chain inits
+(`init = [nt1, nt2, …]`), and run in the background (`async = true`, then
+`fetch` or `kill`). A failed run throws a `StanRunError` that shows CmdStan's
+output.
+
+Status: **phase 2** (running) done, apart from Windows testing. Runs all methods and
 returns file paths, but does not yet read results into Julia tables. See [docs/src/plan.md](docs/src/plan.md); method help is in [docs/src/methods](docs/src/methods).

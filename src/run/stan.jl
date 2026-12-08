@@ -1,55 +1,203 @@
 """
     stan(model::StanModel, method::StanMethod = Sample();
          data = nothing, init = nothing, seed = nothing,
-         num_chains = 1, num_threads = nothing,
+         num_chains = 1, chains = :cmdstan, num_threads = nothing,
          output = OutputSettings(), show_logging = false,
-         check_data = true) -> StanResult
+         check_data = true, async = false, throw_on_error = true) -> StanResult
 
-Run any CmdStan method on a compiled model. `data`/`init` may be a `Dict`,
-a `NamedTuple` (written to JSON), or a path to an existing JSON file. `init`
-may also be a number (CmdStan's uniform init radius).
+Run any CmdStan method on a compiled model.
 
-With `check_data = true`, `data` is checked against the program's `data`
-block first (see [`check_data`](@ref)). An older CmdStan than the method needs
-gives an error before anything runs.
+* `data`: a `Dict`, a `NamedTuple` (written to JSON) or a path to a JSON file.
+  With `check_data = true` it is first checked against the program's `data`
+  block (see [`check_data`](@ref)).
+* `init`: the same kinds as `data`, a number (CmdStan's uniform init radius),
+  or a `Vector` of `Dict`/`NamedTuple` with one entry per chain.
+* `chains`: how `num_chains` chains run, for methods that have chains
+  (`Sample`, `GenerateQuantities`).
+  * `:cmdstan` (default): one CmdStan process using its own `num_chains`,
+    with `num_threads` C++ threads.
+  * `:processes`: one CmdStan process per chain, all at once, as in v10. Each
+    process has its own log file. `seed` is shared and the chain `id` differs,
+    so the chains get different random streams.
+* `show_logging`: also print CmdStan's output in the terminal. With
+  `:processes`, each line starts with its chain number.
+* `async = true`: start the run and return a [`StanRun`](@ref) at once.
+  `fetch(run)` waits and gives the `StanResult`; `kill(run)` cancels it.
+* `throw_on_error = true`: if CmdStan fails, throw a [`StanRunError`](@ref)
+  showing the end of CmdStan's output. With `false`, return the `StanResult`,
+  and check it with `success(result)`.
 
-Chains use CmdStan's own `num_chains` (one process, `num_threads` C++ threads)
-for methods that support it. Running several Julia-level processes, as v10
-does, is plan phase 2.
+Every call gets a new run number, so output files are named like
+`<model>_<method>_run<k>[_<chain>].csv` in `model.tmpdir`, and an earlier
+result's files are never overwritten. A method that needs a newer CmdStan than
+the one installed gives an error before anything runs.
 """
 function stan(model::StanModel, method::StanMethod = Sample();
         data = nothing, init = nothing, seed = nothing,
-        num_chains::Int = 1, num_threads = nothing,
+        num_chains::Int = 1, chains::Symbol = :cmdstan, num_threads = nothing,
         output::OutputSettings = OutputSettings(),
         show_logging::Bool = false,
-        check_data::Bool = true)
+        check_data::Bool = true,
+        async::Bool = false,
+        throw_on_error::Bool = true)
 
+    chains in (:cmdstan, :processes) ||
+        throw(ArgumentError("chains must be :cmdstan or :processes, got :$chains"))
+    num_chains >= 1 || throw(ArgumentError("num_chains must be ≥ 1, got $num_chains"))
     isfile(model.exec_path) && model.info !== nothing || compile!(model)
     check_cmdstan_version(model, method)
     check_data && CmdstanJ.check_data(model, data)
-    name = method_name(method)
-    base = output_base(model) * "_" * name
+
+    nchains = supports_chains(method) ? num_chains : 1
+    procs_mode = chains === :processes && nchains > 1
+    run_id, base = reserve_run(model, method_name(method))
 
     data_file = write_input(data, base * "_data.json")
-    init_arg = init isa Real ? init : write_input(init, base * "_init.json")
+    init_arg, init_files = write_inits(init, base, nchains)
 
     output_file = base * ".csv"
     diag_file = output.diagnostic_file ? base * "_diagnostic.csv" : nothing
     prof_file = output.profile_file ? base * "_profile.csv" : nothing
-    log_file = base * ".log"
+    common = (; data_file, seed, output, num_threads)
 
-    cmd = cmdline(model, method; data_file, init = init_arg, seed,
-        output_file, diagnostic_file = diag_file, profile_file = prof_file,
-        output, num_chains = supports_chains(method) ? num_chains : nothing,
-        num_threads)
+    if procs_mode
+        cmds = [cmdline(model, method; common..., id = i,
+                    init = init isa AbstractVector ? init_files[i] : init_arg,
+                    output_file = chain_file(output_file, i),
+                    diagnostic_file = diag_file === nothing ? nothing : chain_file(diag_file, i),
+                    profile_file = prof_file === nothing ? nothing : chain_file(prof_file, i))
+                for i in 1:nchains]
+        logs = [chain_file(base * ".log", i) for i in 1:nchains]
+    else
+        cmds = [cmdline(model, method; common..., init = init_arg, output_file,
+                    diagnostic_file = diag_file, profile_file = prof_file,
+                    num_chains = supports_chains(method) ? nchains : nothing)]
+        logs = [base * ".log"]
+    end
 
-    out = show_logging ? `tee $log_file` : log_file
-    proc = run(pipeline(ignorestatus(cmd); stdout = out, stderr = out))
-
-    StanResult(model, method, cmd, proc.exitcode,
-        output_files(output_file, supports_chains(method) ? num_chains : 1),
-        log_file, diag_file, prof_file)
+    job = StanRun(model, method, run_id)
+    for (i, cmd) in enumerate(cmds)
+        prefix = procs_mode ? "chain $i: " : ""
+        start_logged!(job, cmd, logs[i], show_logging, prefix)
+    end
+    # The per-chain logs now hold the run number; drop the placeholder.
+    procs_mode && rm(base * ".log"; force = true)
+    job.task = @async begin
+        foreach(wait, job.procs)
+        foreach(wait, job.log_tasks)
+        result = StanResult(model, method, run_id, procs_mode ? :processes : :cmdstan,
+            cmds, map(returncode, job.procs),
+            output_files(output_file, nchains), logs, data_file, init_files,
+            diag_file === nothing ? String[] : output_files(diag_file, nchains),
+            prof_file === nothing ? String[] :
+                procs_mode ? output_files(prof_file, nchains) : [prof_file],
+            job.cancelled)
+        throw_on_error && !success(result) && throw(run_error(result))
+        result
+    end
+    async ? job : fetch(job)
 end
+
+# --- async handle ----------------------------------------------------------------
+
+"""
+    StanRun
+
+A CmdStan run started with `stan(...; async = true)`.
+
+* `fetch(run)`: wait, then return the [`StanResult`](@ref), or throw its
+  [`StanRunError`](@ref).
+* `wait(run)`: wait without returning the result.
+* `kill(run)`: stop all of the run's CmdStan processes. `fetch` then throws a
+  `StanRunError` saying it was cancelled (or returns a result with
+  `cancelled = true` when `throw_on_error = false`).
+* `istaskdone(run)`: whether it has finished.
+"""
+mutable struct StanRun
+    model::StanModel
+    method::StanMethod
+    run_id::Int
+    procs::Vector{Base.Process}
+    log_tasks::Vector{Task}
+    task::Task
+    cancelled::Bool
+    StanRun(model, method, run_id) =
+        new(model, method, run_id, Base.Process[], Task[], Task(() -> nothing), false)
+end
+
+function Base.fetch(r::StanRun)
+    try
+        fetch(r.task)
+    catch e
+        e isa TaskFailedException ? throw(e.task.exception) : rethrow()
+    end
+end
+Base.wait(r::StanRun) = (fetch(r); nothing)
+Base.istaskdone(r::StanRun) = istaskdone(r.task)
+function Base.kill(r::StanRun)
+    r.cancelled = true
+    for p in r.procs
+        process_running(p) && kill(p)
+    end
+    nothing
+end
+
+function Base.show(io::IO, r::StanRun)
+    state = istaskdone(r) ? "done" : r.cancelled ? "cancelling" : "running"
+    print(io, "StanRun(", method_name(r.method), ", model=\"", r.model.name,
+          "\", run=", r.run_id, ", ", state, ")")
+end
+
+# --- helpers ------------------------------------------------------------------------
+
+const RUN_LOCK = ReentrantLock()
+
+"""
+Pick the next free run number for `<model>_<method>` in `model.tmpdir`, and
+claim it by creating its log file, so concurrent calls never share files.
+"""
+function reserve_run(model::StanModel, name::AbstractString)
+    lock(RUN_LOCK) do
+        files = readdir(model.tmpdir)
+        k = 1
+        while true
+            p = "$(model.name)_$(name)_run$(k)"
+            any(f -> startswith(f, p * "_") || startswith(f, p * "."), files) || break
+            k += 1
+        end
+        base = joinpath(model.tmpdir, "$(model.name)_$(name)_run$(k)")
+        touch(base * ".log")
+        k, base
+    end
+end
+
+# Start `cmd` with stdout and stderr going to one log file and, when `show`,
+# also to the terminal (in Julia, so no external `tee` is needed).
+function start_logged!(job::StanRun, cmd::Cmd, log_file, show::Bool, prefix)
+    if !show
+        io = open(log_file, "w")
+        p = run(pipeline(ignorestatus(cmd); stdout = io, stderr = io); wait = false)
+        push!(job.procs, p)
+        push!(job.log_tasks, @async (wait(p); close(io)))
+        return
+    end
+    pipe = Pipe()
+    p = run(pipeline(ignorestatus(cmd); stdout = pipe, stderr = pipe); wait = false)
+    close(pipe.in)
+    push!(job.procs, p)
+    io = open(log_file, "w")   # opened here, so the file exists on return
+    push!(job.log_tasks, @async try
+        for line in eachline(pipe)
+            println(io, line)
+            println(stdout, prefix, line)
+        end
+    finally
+        close(io)
+    end)
+    nothing
+end
+
+returncode(p::Base.Process) = p.termsignal != 0 ? -Int(p.termsignal) : Int(p.exitcode)
 
 write_input(::Nothing, path) = nothing
 write_input(file::AbstractString, path) = (isfile(file) || error("file not found: $file"); file)
@@ -58,12 +206,33 @@ function write_input(x::Union{AbstractDict,NamedTuple}, path)
     path
 end
 
-# With num_chains = N > 1 CmdStan writes `<base>_1.csv … <base>_N.csv`.
-function output_files(file, n)
-    n == 1 && return [file]
-    root, ext = splitext(file)
-    ["$(root)_$(i)$(ext)" for i in 1:n]
+"""
+`init` → (argument for `cmdline`, init files written). A `Vector` of
+Dict/NamedTuple becomes `<base>_init_<i>.json`, one per chain. CmdStan's own
+`num_chains` finds those by itself when given `<base>_init.json`.
+"""
+write_inits(::Nothing, base, n) = (nothing, String[])
+write_inits(x::Real, base, n) = (x, String[])
+function write_inits(x, base, n)
+    f = write_input(x, base * "_init.json")
+    (f, [f])
 end
+function write_inits(x::AbstractVector, base, n)
+    all(i -> i isa Union{AbstractDict,NamedTuple}, x) || throw(ArgumentError(
+        "init as a Vector must hold one Dict or NamedTuple per chain"))
+    length(x) == n || throw(ArgumentError(
+        "init has $(length(x)) entries but there are $n chain(s)"))
+    n == 1 && return write_inits(x[1], base, 1)
+    files = [write_input(x[i], chain_file(base * "_init.json", i)) for i in 1:n]
+    # Fallback CmdStan reads only if a per-chain file is missing.
+    cp(files[1], base * "_init.json"; force = true)
+    (base * "_init.json", files)
+end
+
+chain_file(file, i) = ((root, ext) = splitext(file); "$(root)_$(i)$(ext)")
+
+# With num_chains = N > 1 CmdStan writes `<base>_1.csv … <base>_N.csv`.
+output_files(file, n) = n == 1 ? [file] : [chain_file(file, i) for i in 1:n]
 
 function check_cmdstan_version(model::StanModel, method::StanMethod)
     v = cmdstan_version(model.cmdstan_home)

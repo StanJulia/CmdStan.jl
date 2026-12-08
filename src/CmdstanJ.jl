@@ -50,6 +50,6 @@ export
     # Running
     stan, cmdline,
     # Results
-    StanResult, method_name
+    StanResult, StanRunError, StanRun, method_name
 
 end # module

@@ -126,18 +126,39 @@ is reused by mtime only, so changing `stanc_options` on an existing model
 needs `compile!(m; force = true)`. The data check does not look at sizes
 (`N` vs `length(y)`) or bounds: CmdStan reports those.
 
-### Phase 2: running
-* **Unique output names per run.** In phase 0, a second `stan` call with the
-  same method on the same model overwrites the first call's CSVs, so an older
-  `StanResult` can point at newer files. Add a run id or timestamp to the
-  file base.
-* Choice of chain strategy: CmdStan `num_chains` (default) or N Julia
-  processes (v10's `par()` approach), and per-chain data/init files.
-* Per-chain inits from a `Vector` of Dict/NamedTuple.
-* Logging: tee to terminal, per-chain log files, show the CmdStan error
-  output in Julia exceptions.
-* Optional async/background runs (`Task`) and cancellation.
-* Windows: test path quoting and `mingw32-make`.
+### Phase 2: running ✅ (done, except Windows)
+* **Unique output names per run.** Each `stan` call claims the next run
+  number for `<model>_<method>` in `tmpdir` (under a lock, so concurrent async
+  runs never collide). Files are `<model>_<method>_run<k>[_<chain>].csv`.
+  `StanResult.run_id` records it.
+* **Chain strategy** `chains = :cmdstan` (default: one process, CmdStan's
+  `num_chains`) or `:processes` (one process per chain, run at once, with
+  `id = i` and a shared `seed`, each with its own output, diagnostic,
+  profile and log file). Data is written once and shared.
+* **Per-chain inits:** `init = [nt1, nt2, …]` writes `<base>_init_<i>.json`.
+  With `:cmdstan` CmdStan finds those itself from `<base>_init.json`
+  (checked: each chain starts at its own init).
+* **Logging:** output always goes to a log file (one per process). With
+  `show_logging = true` it is also printed by Julia (no external `tee`), and
+  with `:processes` each line starts with `chain i: `.
+* **Errors:** failed runs throw `StanRunError`, showing the last 20 lines of
+  each failed process's log. `throw_on_error = false` returns the
+  `StanResult` instead. `StanResult` now has `cmds`, `returncodes`,
+  `log_files`, `init_files`, `diagnostic_files` and `profile_files` (vectors).
+* **Async:** `stan(...; async = true)` returns a `StanRun`. `fetch` gives the
+  result, `kill` cancels every process (`result.cancelled`), and `istaskdone`
+  works too.
+* **Not done: Windows.** Path quoting and `mingw32-make` are untested (no
+  Windows machine here). Known: CmdStan's makefile cannot build a target path
+  that contains spaces, so `tmpdir` must not have spaces on any OS.
+
+Notes from phase 2:
+* A cached executable keeps the path of the `.stan` file it was built from,
+  so CmdStan's error messages can name a file in an older `tmpdir`.
+* CmdStan's default `profile_file = profile.csv` lands in the current
+  directory for programs with `profile` blocks, unless
+  `OutputSettings(profile_file = true)` is set.
+* The default `num_chains` is still 1 (open decision in section 5).
 
 ### Phase 3: reading results
 * Readers by method:
