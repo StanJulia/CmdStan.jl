@@ -82,17 +82,21 @@ function make_variable(name, cols, start)
 end
 
 """
-    extract(v::StanVariable, data::AbstractMatrix; offset = 0) -> Array
+    extract(v::StanVariable, data::AbstractMatrix; offset = 0, type = nothing) -> Array
 
 Values of `v` from `data` (draws × columns): an array of size
 `(ndraws, v.dims...)`. Complex variables give `Complex{Float64}`, tuples give
 `Tuple`s whose elements are scalars or arrays.
+
+`type` is the declared type from `stanc --info` (`"int"`, `"real"`, … or, for
+a tuple, one `Dict` per element). Values declared `int` become `Int`.
 """
-function extract(v::StanVariable, data::AbstractMatrix; offset::Int = 0)
+function extract(v::StanVariable, data::AbstractMatrix; offset::Int = 0, type = nothing)
     n = size(data, 1)
     cols = v.cols .+ offset
     if v.kind === :real
-        return reshape(data[:, cols], n, v.dims...)
+        x = reshape(data[:, cols], n, v.dims...)
+        return type == "int" ? as_int(x) : x
     elseif v.kind === :complex
         block = data[:, cols]
         z = complex.(block[:, 1:2:end], block[:, 2:2:end])
@@ -105,11 +109,37 @@ function extract(v::StanVariable, data::AbstractMatrix; offset::Int = 0)
     flat = reshape(out, n, nel)
     for k in 1:nel
         base = first(cols) - 1 + (k - 1) * per
-        parts = [extract(e, data; offset = base) for e in v.elements]
+        parts = [extract(e, data; offset = base, type = element_type(type, i))
+                 for (i, e) in enumerate(v.elements)]
         for d in 1:n
             flat[d, k] = Tuple(isempty(e.dims) ? p[d] : p[d, ntuple(_ -> Colon(), length(e.dims))...]
                                for (e, p) in zip(v.elements, parts))
         end
+    end
+    map(identity, out)       # concrete element type, e.g. Tuple{Int, Float64}
+end
+
+# Ints are written exactly in Stan CSV; keep Float64 if a value is not whole.
+as_int(x::AbstractArray) = all(isinteger, x) ? round.(Int, x) : x
+
+element_type(type::AbstractVector, i) = i <= length(type) ? type[i]["type"] : nothing
+element_type(type, i) = nothing
+
+"""
+    int_columns(v::StanVariable, type) -> Vector{Int}
+
+The CSV columns of `v` that hold values declared `int` (for tuples, those of
+`int` elements in every tuple).
+"""
+function int_columns(v::StanVariable, type; offset::Int = 0)
+    cols = v.cols .+ offset
+    v.kind === :real && return type == "int" ? collect(cols) : Int[]
+    v.kind === :tuple || return Int[]
+    nel = prod(v.dims; init = 1)
+    per = length(v.cols) ÷ nel
+    out = Int[]
+    for k in 1:nel, (i, e) in enumerate(v.elements)
+        append!(out, int_columns(e, element_type(type, i); offset = first(cols) - 1 + (k - 1) * per))
     end
     out
 end

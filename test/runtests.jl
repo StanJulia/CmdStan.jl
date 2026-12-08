@@ -295,7 +295,11 @@ end
     @test size(sv.theta) == (100,) && size(sv.b) == (100, 2) && size(sv.M) == (100, 2, 2)
     @test sv.M[1, :, :] == [1 2; 3 4]
     @test sv.z ≈ complex.(sv.theta, 2 .* sv.theta) rtol = 1e-6   # CSV has 8 sig figs
-    @test sv.t[1] == (sv.theta[1], [1.0, 2.0])
+    @test sv.t[1] == (sv.theta[1], [1, 2])
+    # Declared ints are Int, also inside tuples; reals stay Float64
+    @test sv.yr isa Vector{Int} && sv.M isa Array{Float64,3} && sv.theta isa Vector{Float64}
+    @test sv.t isa Vector{Tuple{Float64,Vector{Int}}}
+    @test stan_variable(s, :yr; warmup = true) isa Vector{Int}
     @test stan_variable(s, :theta) == sv.theta
     @test stan_variable(s, "theta"; warmup = true)[101:150] == sv.theta[1:50]
     @test_throws ArgumentError stan_variable(s, :nope)
@@ -321,6 +325,9 @@ end
     @test size(ntc.b) == (50, 2, 2) && !haskey(ntc, :lp__)
     @test ntc.b[:, 2, 1] == sv.b[51:100, 1]
     @test eltype(t.treedepth__) == Int && eltype(t.divergent__) == Bool
+    @test eltype(t.yr) == Int && eltype(t[Symbol("t:2.1")]) == Int && eltype(t[Symbol("t:1")]) == Float64
+    @test nt.yr isa Vector{Int} && ntc.yr isa Matrix{Int}
+    @test draws(s) isa Array{Float64,3}                  # one numeric array, as in the CSV
 
     # Extensions
     df = DataFrame(s)
@@ -328,6 +335,7 @@ end
     nd = DataFrame(s; nested = true)
     @test names(nd)[end-5:end] == ["theta", "b", "yr", "z", "t", "M"]
     @test nd.M[1] == [1 2; 3 4] && nd.b[51] == sv.b[51, :]
+    @test eltype(df.yr) == Int && eltype(nd.yr) == Int
     @test size(DataFrame(s; warmup = true), 1) == 300
     ch = Chains(s)
     @test size(ch) == (50, 20, 2)
@@ -347,6 +355,7 @@ end
     o = stan(m, Optimize(); data)
     @test stan_variable(o, :theta) isa Float64 && 0.3 < stan_variable(o, :theta) < 0.7
     @test stan_variable(o, :M) == [1 2; 3 4]
+    @test stan_variable(o, :yr) isa Int
     oi = stan(m, Optimize(save_iterations = true); data)
     @test size(draws(oi), 1) > 1
     @test stan_variable(oi, :theta) == draws(oi)[end, 3, 1]
@@ -354,6 +363,8 @@ end
     v = stan(m, Variational(output_samples = 30); data, seed = 1)
     @test size(draws(v)) == (30, 16, 1)
     @test variational_params(v).theta isa Float64
+    @test variational_params(v).yr isa Float64            # a mean, may be fractional
+    @test stan_variable(v, :yr) isa Vector{Int}
 
     p = stan(m, Pathfinder(num_draws = 20, num_paths = 2, psis_resample = false); data, seed = 1)
     @test size(draws(p), 1) == 40 && column_names(p)[1:2] == ["lp_approx__", "lp__"]
@@ -365,6 +376,8 @@ end
     @test size(draws(g), 1) == 50
     @test stan_variable(g, :theta) == stan_variable(s, :theta)[1:50]   # from the fit
     @test "yr" in column_names(g)
+    @test stan_variable(g, :yr) isa Vector{Int} && stan_variable(l, :yr) isa Vector{Int}
+    @test stan_variable(p, :yr) isa Vector{Int}
 
     pfile = joinpath(m.tmpdir, "p.json")
     write(pfile, "{\"theta\": 0.3, \"b\": [0.1, 0.2]}")

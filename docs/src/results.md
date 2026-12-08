@@ -29,10 +29,14 @@ sampler_diagnostics(fit)       # bin/diagnose checks as values (.ok, .divergent,
 | `real x` | `Vector{Float64}` (ndraws) |
 | `vector[K] b` / `array[K] real b` | `Matrix` (ndraws, K) |
 | `matrix[R, C] M` | `Array` (ndraws, R, C) |
+| `int k` / `array[K] int ks` | `Vector{Int}` / `Matrix{Int}` |
 | `complex z` | `Vector{ComplexF64}` |
-| `tuple(real, array[2] int) t` | `Vector{Tuple}`, e.g. `(0.4, [1.0, 2.0])` |
+| `tuple(real, array[2] int) t` | `Vector{Tuple{Float64, Vector{Int}}}`, e.g. `(0.4, [1, 2])` |
 
-Integer variables come back as `Float64`, as written in the CSV.
+Values declared `int` (also inside tuples) are `Int` in `stan_variable(s)`,
+`namedtuple`, `table`, `DataFrame` and `inferencedata`; the types come from
+the program (`stanc --info`). `draws(fit)` and `Chains(fit)` stay one
+`Float64` array, and so does `variational_params` (a mean can be fractional).
 
 ## Per method
 

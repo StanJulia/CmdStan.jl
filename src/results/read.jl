@@ -95,13 +95,14 @@ end
 One variable of the program, shaped as declared: an array of size
 `(ndraws, dims...)` with all chains stacked (chain 1's draws first). Scalars
 give a `Vector`, complex variables `Complex` values, tuples `Tuple`s.
+Values declared `int` are `Int`.
 
 For `Optimize` the value at the optimum (last row) is returned, without the
 draws dimension.
 """
 function stan_variable(r::StanResult, name; warmup::Union{Bool,Symbol} = false)
     v = find_variable(r, name)
-    x = extract(v, stacked_data(r; warmup))
+    x = extract(v, stacked_data(r; warmup); type = declared_type(r, v.name))
     r.method isa Optimize ? optimum(x) : x
 end
 
@@ -124,6 +125,21 @@ end
 
 is_method_column(name) = endswith(name, "__")
 
+# Declared types of the program's outputs, from `stanc --info`: "int", "real",
+# "complex", … or, for a tuple, a Vector with one Dict per element.
+function declared_types(r::StanResult)
+    info = r.model.info
+    types = Dict{String,Any}()
+    info === nothing && return types
+    for block in ("parameters", "transformed parameters", "generated quantities")
+        for (name, spec) in get(info, block, Dict{String,Any}())
+            types[name] = spec["type"]
+        end
+    end
+    types
+end
+declared_type(r::StanResult, name) = get(declared_types(r), name, nothing)
+
 """
     stan_variables(r::StanResult; warmup = false) -> NamedTuple
 
@@ -133,8 +149,9 @@ Every program variable (not the `__` columns), each as from
 function stan_variables(r::StanResult; warmup::Union{Bool,Symbol} = false)
     data = stacked_data(r; warmup)
     vars = filter(v -> !is_method_column(v.name), stan_csvs(r)[1].variables)
+    types = declared_types(r)
     vals = map(vars) do v
-        x = extract(v, data)
+        x = extract(v, data; type = get(types, v.name, nothing))
         r.method isa Optimize ? optimum(x) : x
     end
     NamedTuple{Tuple(Symbol(v.name) for v in vars)}(Tuple(vals))
@@ -263,6 +280,7 @@ end
 
 A column table (works with Tables.jl, e.g. `DataFrame(table(r))`, or just
 `DataFrame(r)`): `chain` and `draw` columns, then every CSV column.
+Columns of values declared `int` are `Int`.
 For `Diagnose`, the gradient comparison table.
 """
 function table(r::StanResult; warmup::Union{Bool,Symbol} = false)
@@ -271,9 +289,13 @@ function table(r::StanResult; warmup::Union{Bool,Symbol} = false)
     n, _, nch = size(d)
     names = Symbol.(column_names(r))
     flat = reshape(permutedims(d, (1, 3, 2)), n * nch, length(names))
+    types = declared_types(r)
+    ints = Set(Iterators.flatten(int_columns(v, get(types, v.name, nothing))
+                                 for v in stan_csvs(r)[1].variables))
+    col(j) = j in ints ? as_int(flat[:, j]) : typed_column(names[j], flat[:, j])
     NamedTuple{(:chain, :draw, names...)}((
         repeat(1:nch; inner = n), repeat(1:n; outer = nch),
-        (typed_column(names[j], flat[:, j]) for j in eachindex(names))...))
+        (col(j) for j in eachindex(names))...))
 end
 
 # CmdStan's integer and boolean columns get their natural type.
@@ -293,7 +315,8 @@ one `NamedTuple`.
 * `by_chain = true`: each value is `(draws, chains, dims...)` (v10's
   `:permuted_namedtuples`).
 
-`treedepth__`, `n_leapfrog__` and similar columns are `Int`, `divergent__` is `Bool`.
+Variables declared `int` are `Int` (also inside tuples). `treedepth__`,
+`n_leapfrog__` and similar columns are `Int`, `divergent__` is `Bool`.
 """
 function namedtuple(r::StanResult; warmup::Union{Bool,Symbol} = false,
         by_chain::Bool = false, include_internals::Bool = true)
@@ -301,8 +324,9 @@ function namedtuple(r::StanResult; warmup::Union{Bool,Symbol} = false,
     data = stacked_data(r; warmup)
     nch = length(csvs)
     vars = filter(v -> include_internals || !is_method_column(v.name), csvs[1].variables)
+    types = declared_types(r)
     vals = map(vars) do v
-        x = extract(v, data)
+        x = extract(v, data; type = get(types, v.name, nothing))
         v.kind === :real && isempty(v.dims) && (x = typed_column(Symbol(v.name), x))
         by_chain ? reshape(x, size(x, 1) ÷ nch, nch, v.dims...) : x
     end

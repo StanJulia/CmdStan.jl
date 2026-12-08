@@ -1,6 +1,6 @@
 # CmdstanJ
 
-Working name for **Stan.jl v11**: one package that runs every CmdStan method
+A new name for **Stan.jl v11**: one package that runs every CmdStan method
 (`sample`, `optimize`, `variational`, `pathfinder`, `laplace`,
 `generate_quantities`, `log_prob`, `diagnose`) on one compiled model.
 
