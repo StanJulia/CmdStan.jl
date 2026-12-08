@@ -333,6 +333,7 @@ Settled:
 | Topic | Decision |
 |---|---|
 | Integer variables | `Int` for values declared `int` (also tuple elements), from `stanc --info`, in `stan_variable(s)`, `namedtuple`, `table`/`DataFrame` and `inferencedata`; `draws`, `Chains` and `variational_params` stay `Float64` |
+| NamedTuple layout | draws first: `(ndraws, dims...)`, `by_chain = true` gives `(draws, chains, dims...)`, as CmdStanPy, ArviZ/InferenceObjects and MCMCChains. No `layout` keyword; the compat layer permutes to v10's dims first |
 | Minimum CmdStan | 2.40, one floor (`MIN_CMDSTAN`), the version tested. Below it features break quietly: per-chain `fitted_params` lists (2.37), rank-normalized `stansummary` columns (2.36), `bin/diagnose` percentages (2.37), unconstrained `log_prob` order (2.39), GQ chain ids (2.40). Raised only for a reason |
 | Default chains | 4 for `Sample` (as v10, CmdStanPy, cmdstanr), in parallel: `:cmdstan` with `num_threads = num_chains`, or `:processes` for an executable without `STAN_THREADS`. Models build with `STAN_THREADS` unless `cpp_options` says `false`, which now leaves the make variable undefined (CmdStan tests `ifdef`, so `STAN_THREADS=false` used to turn threads on) |
 | Result format | `StanResult` + readers + Tables.jl interface; formats via NamedTuples (core) and extensions |
@@ -352,7 +353,6 @@ Open:
 |---|---|---|
 | Final name | CmdstanJ vs. releasing as Stan.jl 11.0 | Stan.jl 11.0 (phase 5) |
 | Default `num_samples` | CmdStan's 1000/chain | keep CmdStan's |
-| NamedTuple layout | draws first (current) vs. v10's dims first | draws first; the compat layer converts |
 
 ## 6. Risks
 

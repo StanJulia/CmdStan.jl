@@ -61,6 +61,10 @@ and similar columns are `Int`, `divergent__` is `Bool`.
 | `namedtuple(fit)` | `(ndraws, dims...)`, chains stacked | `:namedtuple` |
 | `namedtuple(fit; by_chain = true)` | `(draws, chains, dims...)` | `:permuted_namedtuples` |
 
+Draws come first, as in CmdStanPy, ArviZ and MCMCChains. v10 put them last:
+its `nt.b` for `vector[2] b` was `(2, 4000)`, so v10's `mean(nt.b, dims = 2)`
+is now `vec(mean(nt.b; dims = 1))`; `permutedims(nt.b)` gives the v10 layout.
+
 ## Tables and DataFrames
 
 `StanResult` implements the Tables.jl interface, so any Tables.jl sink can
