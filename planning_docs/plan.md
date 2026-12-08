@@ -16,10 +16,10 @@ StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
 | 2 running | ✅ done, Windows untested | `71b0fee` |
 | 3 reading results | ✅ done | `230037d` |
 | 4 method chaining, `quap` | ✅ done | `5cdc988` |
-| 5 migration and release | **next** | |
+| 5 migration and release | **in progress**: compatibility package started, examples ported, v10 input cases in tests | |
 | 6 later / optional | open | |
 
-184 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
+205 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
 skipped when CmdStan is not found. Known issues are collected in section 7.
 
 ---
@@ -268,13 +268,46 @@ Notes from phase 2:
   of a `TaskFailedException`).
 
 ### Phase 5: migration and release
-* Compatibility layer: `SampleModel(name, src)`, `stan_sample(m; kw...)`,
-  `read_samples(m, :dataframe)`, `stan_optimize`, `stan_variational`,
-  `stan_pathfinder` and `stan_diagnose`, all mapped onto the new API with
-  `Base.depwarn`. This lets existing users and notebooks (SR2StanPluto,
-  ROSStanPluto, StatisticalRethinking, StanExampleNotebooks) move step by step.
-* Port the v10 example and test suites (`Stan/Examples*`), and use
-  PosteriorDB models as a regression set across all methods.
+* **Compatibility layer: a separate package, `CmdstanJCompatibilityLayer`**
+  (decided 2026-12-08), in `~/.julia/dev/CmdstanJCompatibilityLayer`. It
+  re-implements the v10 public API (StanBase, StanSample, StanOptimize,
+  StanVariational, StanPathfinder, StanDiagnose, StanQuap: about 37 names,
+  e.g. `SampleModel`, `stan_sample`, `read_samples(m, :dataframe)`,
+  `stan_optimize`, `stan_quap`) on top of CmdstanJ, with deprecation
+  warnings. Users change `using StanSample` (etc.) to
+  `using CmdstanJCompatibilityLayer`; the rest of their code keeps working.
+  This lets existing users and notebooks (SR2StanPluto, ROSStanPluto,
+  StatisticalRethinking, StanExampleNotebooks) move step by step.
+  Why separate rather than inside CmdstanJ:
+  * it is not light: the v10 packages are ~5,000 lines, `SampleModel` has
+    ~54 fields, and `read_samples` has 14 output formats, 5 of which need
+    AxisKeys, DimensionalData or MonteCarloMeasurements, which CmdstanJ
+    left out;
+  * CmdstanJ's namespace stays free of the old names (no clashes like
+    `metadata`);
+  * it can be retired on its own, without a breaking CmdstanJ release;
+  * it is tested against the v10 test suites and notebooks separately.
+  Rejected: new major versions of each v10 package as thin shims (seven
+  coordinated releases again).
+* **Examples: a third package, `CmdstanJExamples`** (decided 2026-12-08), in
+  `~/.julia/dev/CmdstanJExamples`. Stan.jl's examples (the union of
+  `Examples/`, `Examples-Stan-Methods/` and the copies under `test/`),
+  rewritten for the CmdstanJ API, each with `@test` checks; its test runner
+  (modelled on Stan.jl's) runs every example in its own module and testset,
+  logging to `test/logs`. 22 examples, 84 tests, all passing; three more are
+  optional (GLMakie, PosteriorDB, the 32 MB red cards CSV) and were run once
+  by hand. PosteriorDB stays out of CmdstanJ's default tests.
+  * The **unchanged v10 scripts** are copied to
+    `CmdstanJCompatibilityLayer/test/v10/`: they become the compatibility
+    layer's tests (not run yet).
+  * Stan.jl's **input test cases** (InitThetaDict, InitThetaDictArray,
+    InitThetaFile, ScalarObs, ZeroLengthArray, MatrixInput,
+    Cholesky-factor-cov) are now CmdstanJ tests (`test/input_cases.jl`).
+    NamedArray and Diagnostics only read results, already covered.
+  * Two v10 example bugs fixed in the port: `sr2_m14.6` declared
+    `array[2] vector[500]` for `array[500] vector[2]` (it never ran; it was
+    not in Stan.jl's test list), and `test_LKJ` left `sigma` unbounded.
+  * Still open: a PosteriorDB regression set across all methods.
 * Documentation: Documenter site from `docs/src` (method pages, results and
   chaining pages exist), plus a v10 → v11 migration guide.
 * Windows testing (CI on Windows), and settle the minimum CmdStan version.
@@ -302,6 +335,8 @@ Settled:
 | Extensions | DataFrames, MCMCChains, InferenceObjects. AxisKeys and MonteCarloMeasurements dropped |
 | `quap` | Optimize (`jacobian = false`) + Laplace, no Distributions dependency |
 | Name clash | `metadata` → `stan_metadata` (DataFrames exports `metadata`) |
+| v10 compatibility | separate package `CmdstanJCompatibilityLayer`, one package for all v10 packages |
+| Examples | separate package `CmdstanJExamples`; unchanged v10 scripts are the compat layer's tests; v10 input cases are CmdstanJ tests |
 
 Open:
 
@@ -347,3 +382,12 @@ Open:
   error says so.
 * Method help pages in `docs/src/methods` still have v10 comparison tables
   to finish in phase 5 (migration guide).
+* **Per-chain data** is not supported: v10 accepted `data = [nt1, nt2, …]`
+  (one data set per chain, `MatrixInput/input_array.jl`); CmdstanJ throws a
+  `MethodError` from `check_data`. Either support it with
+  `chains = :processes` or reject it with a clear `ArgumentError`.
+* v10's `diagnose(sm)` ran CmdStan's `bin/diagnose` on sample output;
+  CmdstanJ has no wrapper. The ported example uses divergences, ESS and R̂
+  from `namedtuple`/`stan_summary` instead.
+* The default `num_chains = 1` showed in every ported example: most now pass
+  `num_chains = 4` to match v10 (see the open decision in section 5).

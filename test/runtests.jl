@@ -443,6 +443,8 @@ end
     err = try quap("heights", hsrc; data = hdata, seed = 1); nothing catch e; e end
     @test err === nothing || (err isa StanRunError && occursin("Hint", sprint(showerror, err)))
 end
+
+include("input_cases.jl")
 end
 
 end
