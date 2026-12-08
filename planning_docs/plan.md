@@ -5,7 +5,7 @@ compiled model, the way CmdStan does. It replaces the v10 split into
 StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
 (plus the shared StanBase), and becomes **CmdstanJ**.
 
-`CmdstanJ` is a working name for development next to the current packages in `~/.julia/dev/CmdstanJ`.
+**Name (decided 2026-12-08): CmdstanJ**, registered as a new package. Stan.jl stays at v10 and its packages get bug fixes only.
 
 ## Status (2026-12-08)
 
@@ -54,7 +54,7 @@ Problems with this layout:
 * **Releases ripple.** Each CmdStan release means touching 5–7 packages and
   keeping their compat bounds in step.
 
-## 2. Design principles for v11
+## 2. Design principles
 
 1. **Compile once, run any method.** `StanModel` holds only the program,
    the executable path and the working directory.
@@ -313,10 +313,14 @@ Notes from phase 2:
     not in Stan.jl's test list), and `test_LKJ` left `sigma` unbounded.
   * Still open: a PosteriorDB regression set across all methods.
 * Documentation: Documenter site from `docs/src` (method pages, results and
-  chaining pages exist), plus a v10 → v11 migration guide.
+  chaining pages exist), plus a v10 → CmdstanJ migration guide.
 * Windows testing (CI on Windows, against CmdStan 2.40 and the latest).
-* Release as **Stan.jl 11.0**. Freeze the v10 sub-packages: they get bug fixes
-  only and point to Stan.jl in their README.
+* Register **CmdstanJ** in the General registry as a new package. Expect
+  manual review: AutoMerge's name-similarity check will likely flag it against
+  the old, deprecated CmdStan.jl, so the registration PR should say how the two
+  relate (same organization; CmdstanJ replaces Stan.jl v10, not CmdStan.jl).
+* Freeze Stan.jl v10 and its sub-packages (StanSample, StanOptimize, …):
+  bug fixes only, and their READMEs point to CmdstanJ.
 
 ### Phase 6: later / optional
 * Generate method structs from `<model> help-all` (or CmdStan's argument
@@ -335,6 +339,7 @@ Settled:
 | Integer variables | `Int` for values declared `int` (also tuple elements), from `stanc --info`, in `stan_variable(s)`, `namedtuple`, `table`/`DataFrame` and `inferencedata`; `draws`, `Chains` and `variational_params` stay `Float64` |
 | NamedTuple layout | draws first: `(ndraws, dims...)`, `by_chain = true` gives `(draws, chains, dims...)`, as CmdStanPy, ArviZ/InferenceObjects and MCMCChains. No `layout` keyword; the compat layer permutes to v10's dims first |
 | Default `num_samples` | CmdStan's: 1000 warmup and 1000 draws per chain (method fields default to `nothing`); with 4 chains, 4000 draws, as v10, CmdStanPy and cmdstanr. `quap` keeps `draws = 4000` for its Laplace step, as StanQuap |
+| Name | **CmdstanJ**, a new registered package (not Stan.jl 11.0): nobody's upgrade breaks, and the name says it drives CmdStan, like CmdStanPy and CmdStanR. Stan.jl stays at v10, bug fixes only, pointing to CmdstanJ |
 | Minimum CmdStan | 2.40, one floor (`MIN_CMDSTAN`), the version tested. Below it features break quietly: per-chain `fitted_params` lists (2.37), rank-normalized `stansummary` columns (2.36), `bin/diagnose` percentages (2.37), unconstrained `log_prob` order (2.39), GQ chain ids (2.40). Raised only for a reason |
 | Default chains | 4 for `Sample` (as v10, CmdStanPy, cmdstanr), in parallel: `:cmdstan` with `num_threads = num_chains`, or `:processes` for an executable without `STAN_THREADS`. Models build with `STAN_THREADS` unless `cpp_options` says `false`, which now leaves the make variable undefined (CmdStan tests `ifdef`, so `STAN_THREADS=false` used to turn threads on) |
 | Result format | `StanResult` + readers + Tables.jl interface; formats via NamedTuples (core) and extensions |
@@ -352,7 +357,7 @@ Open:
 
 | Topic | Options | Leaning |
 |---|---|---|
-| Final name | CmdstanJ vs. releasing as Stan.jl 11.0 | Stan.jl 11.0 (phase 5) |
+| – | none at the moment | |
 
 ## 6. Risks
 

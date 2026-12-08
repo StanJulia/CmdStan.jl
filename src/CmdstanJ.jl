@@ -1,7 +1,7 @@
 """
     CmdstanJ
 
-Prototype of a single StanJulia package that drives *all* CmdStan methods
+A single StanJulia package that drives *all* CmdStan methods
 (`sample`, `optimize`, `variational`, `pathfinder`, `laplace`,
 `generate_quantities`, `log_prob`, `diagnose`) from one compiled model,
 the same way CmdStan itself does.

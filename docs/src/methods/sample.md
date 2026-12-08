@@ -83,7 +83,7 @@ cmdline(m, Sample(delta = 0.95); num_chains = 4)
 
 ## Differences from StanSample.jl (v10)
 
-| v10 | v11 |
+| v10 | CmdstanJ |
 |---|---|
 | `sm = SampleModel(name, src)` | `m = StanModel(name, src)`, the same for every method |
 | `stan_sample(sm; data, num_warmups = 500)` | `stan(m, Sample(num_warmup = 500); data)` |

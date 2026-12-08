@@ -18,7 +18,7 @@ Unset fields are not passed, so CmdStan's default (shown) applies.
   `stepsize` (1), `stepsize_jitter` (0)
 
 Data, inits, seed, chains and output settings are keywords of `stan`.
-See `docs/src/methods/sample.md` for details and v10 → v11 differences.
+See `docs/src/methods/sample.md` for details and differences from v10.
 """
 Base.@kwdef struct Sample <: StanMethod
     num_samples::Union{Nothing,Int} = nothing

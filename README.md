@@ -1,8 +1,10 @@
 # CmdstanJ
 
-A new name for **Stan.jl v11**: one package that runs every CmdStan method
-(`sample`, `optimize`, `variational`, `pathfinder`, `laplace`,
-`generate_quantities`, `log_prob`, `diagnose`) on one compiled model.
+One package that runs every CmdStan method (`sample`, `optimize`,
+`variational`, `pathfinder`, `laplace`, `generate_quantities`, `log_prob`,
+`diagnose`) on one compiled model. It succeeds Stan.jl v10 and its packages
+(StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose,
+StanQuap), which stay available for existing code.
 
 ```julia
 using CmdstanJ

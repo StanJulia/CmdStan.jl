@@ -55,7 +55,7 @@ stan(m, Variational(tol_rel_obj = 1e-3, adapt_engaged = false, eta = 0.1); data)
 
 ## Differences from StanVariational.jl (v10)
 
-| v10 | v11 |
+| v10 | CmdstanJ |
 |---|---|
 | `vm = VariationalModel(name, src)` | `m = StanModel(name, src)`, the same for every method |
 | `stan_variational(vm; data)` | `stan(m, Variational(); data)` |

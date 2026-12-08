@@ -47,7 +47,7 @@ stan(m, Diagnose(epsilon = 1e-4, error = 1e-5); data, init = (theta = 0.5,))
 
 ## Differences from StanDiagnose.jl (v10)
 
-| v10 | v11 |
+| v10 | CmdstanJ |
 |---|---|
 | `dm = DiagnoseModel(name, src)` | `m = StanModel(name, src)`, the same for every method |
 | `stan_diagnose(dm; data)` | `stan(m, Diagnose(); data)` |
