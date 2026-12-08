@@ -32,7 +32,7 @@ Compiled executables are cached, so the same program is not rebuilt in a new
 session (`clear_cache()` empties the cache). `stan` checks `data` against the
 program's `data` block before CmdStan starts.
 
-Requires CmdStan, found from `ENV["CMDSTAN"]`/`ENV["JULIA_CMDSTAN_HOME"]` or set
+Requires CmdStan ≥ 2.40, found from `ENV["CMDSTAN"]`/`ENV["JULIA_CMDSTAN_HOME"]` or set
 with `set_cmdstan_home!`.
 
 `Sample` runs 4 chains by default, in parallel: in one CmdStan process with

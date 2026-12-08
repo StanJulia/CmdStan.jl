@@ -33,4 +33,3 @@ function method_args(l::LogProb)
      kv(:jacobian, l.jacobian)]
 end
 
-min_cmdstan_version(::LogProb) = v"2.31.0"

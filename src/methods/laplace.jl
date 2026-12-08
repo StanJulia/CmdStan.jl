@@ -30,4 +30,3 @@ method_name(::Laplace) = "laplace"
 method_args(l::Laplace) =
     [kv(:mode, input_path(l.mode, "mode")); kvs(l, :jacobian, :draws, :calculate_lp)]
 
-min_cmdstan_version(::Laplace) = v"2.32.0"

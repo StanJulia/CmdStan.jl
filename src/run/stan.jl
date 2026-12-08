@@ -322,11 +322,5 @@ chain_file(file, i) = ((root, ext) = splitext(file); "$(root)_$(i)$(ext)")
 # With num_chains = N > 1 CmdStan writes `<base>_1.csv … <base>_N.csv`.
 output_files(file, n) = n == 1 ? [file] : [chain_file(file, i) for i in 1:n]
 
-function check_cmdstan_version(model::StanModel, method::StanMethod)
-    v = cmdstan_version(model.cmdstan_home)
-    need = min_cmdstan_version(method)
-    v === nothing || v >= need || throw(ArgumentError(
-        "method=$(method_name(method)) needs CmdStan ≥ $need; " *
-        "$(model.cmdstan_home) is CmdStan $v"))
-    nothing
-end
+check_cmdstan_version(model::StanModel, method::StanMethod) =
+    check_cmdstan_version(model.cmdstan_home, max(MIN_CMDSTAN, min_cmdstan_version(method)))

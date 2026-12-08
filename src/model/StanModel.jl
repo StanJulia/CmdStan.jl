@@ -105,6 +105,7 @@ makefile. Skips the build when the executable is up to date or, with
 """
 function compile!(m::StanModel; force::Bool = false)
     home = cmdstan_home()
+    check_cmdstan_version(home)
     m.cmdstan_home = home
     m.build = nothing
     file = stan_file(m)

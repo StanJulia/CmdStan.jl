@@ -21,8 +21,11 @@ method_args(m::StanMethod) = error("method_args not implemented for $(typeof(m))
 "Whether CmdStan's `num_chains` applies to this method (only sample, generate_quantities)."
 supports_chains(::StanMethod) = false
 
-"Lowest CmdStan version supporting this method (2.28 added `num_chains`)."
-min_cmdstan_version(::StanMethod) = v"2.28.0"
+"""
+Lowest CmdStan version supporting this method: [`MIN_CMDSTAN`](@ref) unless a
+method needs a newer one.
+"""
+min_cmdstan_version(::StanMethod) = MIN_CMDSTAN
 
 # --- helpers to turn Julia values into CmdStan tokens ---------------------
 

@@ -1,7 +1,7 @@
 # CmdstanJ documentation
 
 One compiled `StanModel`, every CmdStan method, all run with
-`stan(model, method; data, init, seed, num_chains, ...)`.
+`stan(model, method; data, init, seed, num_chains, ...)`. Needs CmdStan ≥ 2.40.
 
 ## Methods
 

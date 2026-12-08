@@ -76,9 +76,18 @@ end
     @test occursin("`y` has 2 dimension(s), the program declares 1", err)
     @test_throws ArgumentError check_data(m, nothing)
 
-    @test S.min_cmdstan_version(Laplace(mode = "opt.csv")) == v"2.32.0"
-    @test S.min_cmdstan_version(Pathfinder()) == v"2.33.0"
-    @test S.min_cmdstan_version(Sample()) == v"2.28.0"
+    @test S.min_cmdstan_version(Laplace(mode = "opt.csv")) == S.MIN_CMDSTAN == v"2.40.0"
+    @test S.min_cmdstan_version(Pathfinder()) == S.min_cmdstan_version(Sample()) == v"2.40.0"
+    # An older CmdStan is refused with a clear message
+    old = mktempdir()
+    write(joinpath(old, "makefile"), "CMDSTAN_VERSION := 2.36.0\n")
+    @test cmdstan_version(old) == v"2.36.0"
+    err = try S.check_cmdstan_version(old); nothing catch e; e end
+    @test err isa ErrorException && occursin("needs CmdStan ≥ 2.40.0", err.msg) &&
+          occursin("2.36.0", err.msg)
+    write(joinpath(old, "makefile"), "CMDSTAN_VERSION := 2.40.1\n")
+    @test S.check_cmdstan_version(old) === nothing
+    @test S.check_cmdstan_version(mktempdir()) === nothing     # version unknown: let it try
 end
 
 @testset "CSV header parsing (no CmdStan needed)" begin
