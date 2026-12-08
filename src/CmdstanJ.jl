@@ -10,7 +10,7 @@ the same way CmdStan itself does.
     fit   = stan(model, Sample(num_samples=500); data)   # any method
     opt   = stan(model, Optimize(jacobian=true); data)
 
-See `docs/src/plan.md` for the roadmap.
+See `planning_docs/plan.md` for the roadmap.
 """
 module CmdstanJ
 

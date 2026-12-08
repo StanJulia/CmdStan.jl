@@ -35,7 +35,7 @@ The `generated quantities` block may differ.
 
 One CSV per chain, with **only the generated quantities**, one row per input
 draw in the same order. Join it with the fitted draws by row to get both
-together (done automatically in plan phase 3).
+together (the readers do this for you).
 
 Generated quantities are random (`_rng` functions), so set `seed` for
 reproducible results.

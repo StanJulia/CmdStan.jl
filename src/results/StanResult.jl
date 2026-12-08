@@ -5,9 +5,9 @@ What one `stan(model, method)` call produced: the commands, return codes and
 the files CmdStan wrote. Each run has its own `run_id`, so later runs never
 overwrite the files of an earlier result.
 
-Reading those files into Julia tables (DataFrame, NamedTuple, KeyedArray,
-InferenceData, MCMCChains, ...) is plan phase 3. It builds on StanIO.jl and
-the existing package extensions.
+Read it with `draws`, `stan_variable(s)`, `namedtuple`, `table` and the
+other readers, or convert it with the extensions (`DataFrame`, `Chains`,
+`inferencedata`).
 
 Fields: `model`, `method`, `run_id`, `chains` (`:cmdstan` or `:processes`),
 `cmds`, `returncodes` (one per process; `-signal` when killed),

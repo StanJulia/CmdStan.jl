@@ -33,7 +33,8 @@ one line per unconstrained parameter:
 ```
 
 `value` is the unconstrained parameter value. `model` and `finite diff` are
-the two gradients. A parsed table is plan phase 3.
+the two gradients. `table(d)` returns them parsed (`param_idx`, `value`,
+`model`, `finite_diff`, `error`).
 
 `Diagnose` does not support `num_chains`.
 
@@ -50,4 +51,4 @@ stan(m, Diagnose(epsilon = 1e-4, error = 1e-5); data, init = (theta = 0.5,))
 |---|---|
 | `dm = DiagnoseModel(name, src)` | `m = StanModel(name, src)`, the same for every method |
 | `stan_diagnose(dm; data)` | `stan(m, Diagnose(); data)` |
-| `read_diagnose(dm)` | not yet: result reading is plan phase 3 |
+| `read_diagnose(dm)` | `table(d)` or `read_diagnose(d.output_files[1])` |

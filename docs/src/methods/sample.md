@@ -58,7 +58,7 @@ These are the same for every method:
 | `init` | Same forms as `data`, or a number: the radius for random uniform inits |
 | `seed` | Random seed |
 | `num_chains` | Chains, run by CmdStan in one process (default 1) |
-| `num_threads` | C++ threads. Needs a model compiled with `STAN_THREADS` (plan phase 1) |
+| `num_threads` | C++ threads. Needs a model compiled with `STAN_THREADS` (`cpp_options`) |
 | `output` | `OutputSettings(refresh=…, sig_figs=…, save_cmdstan_config=…, diagnostic_file=true)` |
 | `show_logging` | Echo CmdStan's console output while running |
 
@@ -88,5 +88,5 @@ cmdline(m, Sample(delta = 0.95); num_chains = 4)
 | `stan_sample(sm; data, num_warmups = 500)` | `stan(m, Sample(num_warmup = 500); data)` |
 | `engaged = false` | `adapt_engaged = false` |
 | Settings stay on the model between calls | Each call states its own settings |
-| `use_cpp_chains`, `num_julia_chains`, … | `num_chains` (CmdStan chains). Julia-process chains are plan phase 2 |
-| `read_samples(sm, :dataframe)` | not yet: result reading is plan phase 3 |
+| `use_cpp_chains`, `num_julia_chains`, … | `num_chains`, with `chains = :cmdstan` (default) or `:processes` |
+| `read_samples(sm, :dataframe)` | `DataFrame(fit)` (with DataFrames loaded); see [Reading results](../results.md) |

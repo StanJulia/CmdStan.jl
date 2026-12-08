@@ -26,4 +26,4 @@ See [Method chaining](chaining.md): results as inputs to other methods, and `qua
 
 ## Roadmap
 
-See the [plan](plan.md).
+The roadmap is [planning_docs/plan.md](../../planning_docs/plan.md) in the repository.

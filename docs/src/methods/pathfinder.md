@@ -6,8 +6,8 @@ step with the best ELBO is kept. Several paths are then combined by
 Pareto-smoothed importance sampling (PSIS) resampling.
 
 It is much faster than sampling. Common uses are a quick look at the
-posterior, and good inits for [`Sample`](sample.md) (passing the result
-directly is plan phase 4).
+posterior, and good inits for [`Sample`](sample.md):
+`stan(m, Sample(); data, num_chains = 4, init = pf)`.
 
 The examples use the bernoulli model `m` and `data` from the
 [Sample page](sample.md).
@@ -42,7 +42,7 @@ pf = stan(m, Pathfinder(); data, seed = 1)
 
 `Pathfinder` does not use `num_chains`. Use `num_paths` instead. Set `num_threads`
 to run paths in parallel. The model may need to be compiled with
-`STAN_THREADS` for this (compiler options are plan phase 1).
+`STAN_THREADS` for this: `StanModel(…; cpp_options = Dict("STAN_THREADS" => true))`.
 
 ## Examples
 
@@ -60,4 +60,4 @@ stan(m, Pathfinder(num_paths = 1, psis_resample = false); data)
 |---|---|
 | `pm = PathfinderModel(name, src)` | `m = StanModel(name, src)`, the same for every method |
 | `stan_pathfinder(pm; data)` | `stan(m, Pathfinder(); data)` |
-| `read_pathfinder(pm)` | not yet: result reading is plan phase 3 |
+| `read_pathfinder(pm)` | `draws(pf)`, `stan_variable(pf, :name)`, `DataFrame(pf)`, … |

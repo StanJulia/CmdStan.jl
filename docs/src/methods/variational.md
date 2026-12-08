@@ -60,4 +60,4 @@ stan(m, Variational(tol_rel_obj = 1e-3, adapt_engaged = false, eta = 0.1); data)
 | `vm = VariationalModel(name, src)` | `m = StanModel(name, src)`, the same for every method |
 | `stan_variational(vm; data)` | `stan(m, Variational(); data)` |
 | `engaged = false` | `adapt_engaged = false` (`adapt_iter` keeps its v10 name) |
-| `read_variational(vm)` | not yet: result reading is plan phase 3 |
+| `read_variational(vm)` | `draws(vi)`, `variational_params(vi)`, `DataFrame(vi)`, … |

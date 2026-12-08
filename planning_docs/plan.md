@@ -7,6 +7,21 @@ StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
 
 `CmdstanJ` is a working name for development next to the current packages in `~/.julia/dev/CmdstanJ`.
 
+## Status (2026-12-08)
+
+| Phase | State | Commit |
+|---|---|---|
+| 0 skeleton | ✅ done | `5b16a7b` |
+| 1 model and compilation | ✅ done | `7081064` |
+| 2 running | ✅ done, Windows untested | `71b0fee` |
+| 3 reading results | ✅ done | `230037d` |
+| 4 method chaining, `quap` | ✅ done | `5cdc988` |
+| 5 migration and release | **next** | |
+| 6 later / optional | open | |
+
+184 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
+skipped when CmdStan is not found. Known issues are collected in section 7.
+
 ---
 
 ## 1. Where v10 stands
@@ -61,24 +76,39 @@ Problems with this layout:
    **package extensions**, so the core stays light.
 7. **One package and one release cadence**, tracking CmdStan's minor releases.
 
-## 3. Proposed architecture
+## 3. Architecture (as built)
 
 ```
 src/
   CmdstanJ.jl              module, exports
   cmdstan/home.jl          locate CmdStan, version detection, make command
-  model/StanModel.jl       StanModel, compile!, StanModelError
-  methods/arguments.jl     StanMethod interface + token helpers
+  model/StanModel.jl       StanModel, compile!, executable cache, stanc --info,
+                           check_data, StanModelError
+  methods/arguments.jl     StanMethod interface, token helpers,
+                           prepare_method / implied_chains hooks
   methods/<method>.jl      Sample, Optimize, Variational, Pathfinder,
                            Laplace, GenerateQuantities, LogProb, Diagnose
   run/output.jl            OutputSettings (refresh, sig_figs, …)
   run/cmdline.jl           cmdline(model, method; …) -> Cmd   (pure)
-  run/stan.jl              stan(model, method; …) -> StanResult
-  results/StanResult.jl    result type
-  results/read_*.jl        (phase 3) per-method CSV/JSON readers
-ext/                       (phase 3) DataFrames, AxisKeys, InferenceObjects,
-                           MCMCChains, MonteCarloMeasurements, Distributions
+  run/stan.jl              stan(model, method; …) -> StanResult | StanRun,
+                           run ids, chain strategies, logging, stan_json
+  results/StanResult.jl    StanResult, StanRunError
+  results/variables.jl     StanVariable, parse_variables, extract
+  results/csv.jl           read_stan_csv -> StanCSV (data + header metadata)
+  results/read.jl          draws, stan_variable(s), namedtuple, table,
+                           stan_metadata, metric, stan_summary, …
+  chaining.jl              results and Julia values as method inputs
+  quap.jl                  quap, QuapResult
+ext/
+  DataFramesExt.jl         DataFrame(r; nested, warmup)
+  MCMCChainsExt.jl         Chains(r)
+  InferenceObjectsExt.jl   inferencedata(r; …)
+docs/src/                  index, results, chaining, methods/<method>.md
+planning_docs/plan.md      this plan
 ```
+
+Dependencies: JSON, SHA, Scratch, Tables, Random (stdlib). DataFrames,
+MCMCChains and InferenceObjects are weak dependencies (extensions).
 
 The method interface (all that is needed to add a CmdStan method):
 
@@ -88,6 +118,9 @@ method_name(::NewMethod)          = "new_method"
 method_args(::NewMethod)          = String[...]   # tokens after method=…
 supports_chains(::NewMethod)      = false         # optional
 min_cmdstan_version(::NewMethod)  = v"2.xx"       # optional
+prepare_method(m::NewMethod, model, base) = m     # optional: write Julia
+                                                  # values held by m to files
+implied_chains(::NewMethod)       = nothing       # optional: chains fixed by inputs
 ```
 
 ## 4. Phases
@@ -242,8 +275,9 @@ Notes from phase 2:
   ROSStanPluto, StatisticalRethinking, StanExampleNotebooks) move step by step.
 * Port the v10 example and test suites (`Stan/Examples*`), and use
   PosteriorDB models as a regression set across all methods.
-* Documentation: Documenter site with one page per method, a v10 → v11
-  migration guide and a page on method chaining.
+* Documentation: Documenter site from `docs/src` (method pages, results and
+  chaining pages exist), plus a v10 → v11 migration guide.
+* Windows testing (CI on Windows), and settle the minimum CmdStan version.
 * Release as **Stan.jl 11.0**. Freeze the v10 sub-packages: they get bug fixes
   only and point to Stan.jl in their README.
 
@@ -255,25 +289,61 @@ Notes from phase 2:
   gradients without the process cost (moved here from phase 1, including the
   v10 `bridge_path`).
 
-## 5. Open decisions
+## 5. Decisions
+
+Settled:
+
+| Topic | Decision |
+|---|---|
+| Default chain strategy | CmdStan `num_chains` (`chains = :cmdstan`); `:processes` available |
+| Result format | `StanResult` + readers + Tables.jl interface; formats via NamedTuples (core) and extensions |
+| `adapt_*` naming | flat (`adapt_engaged`, `delta`, …) |
+| StanIO | merged into CmdstanJ (logic rewritten, phase 3) |
+| Extensions | DataFrames, MCMCChains, InferenceObjects. AxisKeys and MonteCarloMeasurements dropped |
+| `quap` | Optimize (`jacobian = false`) + Laplace, no Distributions dependency |
+| Name clash | `metadata` → `stan_metadata` (DataFrames exports `metadata`) |
+
+Open:
 
 | Topic | Options | Leaning |
 |---|---|---|
-| Final name | CmdstanJ vs. new package | **CmdstanJ** |
-| Default chain strategy | CmdStan `num_chains` vs. Julia processes | CmdStan `num_chains` (fewer files, uses threads) |
-| Default `num_chains` | 1 (CmdStan) vs. 4 (v10) | 4, the v10 default users expect |
-| Default 'num_samples` | 1000/chain, no warmups | 1000/chain, no warmups |
-| Default result format | Own lightweight type + Tables.jl interface |
-| `adapt_*` naming | flat (`adapt_engaged`) vs. nested (`adapt=(engaged=…,)`) | Flat, already prototyped |
-| Keep StanIO separate? | merge vs. keep as dependency | Merge (phase 3) |
-| Minimum CmdStan | 2.40 | 2.40 |
+| Final name | CmdstanJ vs. releasing as Stan.jl 11.0 | Stan.jl 11.0 (phase 5) |
+| Default `num_chains` | 1 (CmdStan, current) vs. 4 (v10) | 4, the v10 default users expect |
+| Default `num_samples` | CmdStan's 1000/chain | keep CmdStan's |
+| Minimum CmdStan | 2.40 (plan) vs. per-method gates (code: 2.28, laplace 2.32, log_prob 2.31, pathfinder 2.33) | decide before release; only 2.40 is tested |
+| NamedTuple layout | draws first (current) vs. v10's dims first | draws first; the compat layer converts |
+| Integer variables | `Float64`, as in the CSV (current) vs. `Int` | open |
 
 ## 6. Risks
 
 * **Breaking change for a large body of teaching material.** The phase 5
-  compatibility layer is required before release, not optional.
+  compatibility layer is required before release, not optional. v10 layouts
+  differ in places (e.g. NamedTuple dimension order).
 * **CmdStan argument drift.** The per-method structs need updating each
   CmdStan release. Phase 6 code generation, plus a test that compares the
   struct fields against `help-all`, reduces this.
-* **Result-reading correctness** (array/tuple/complex reshaping). Reuse
-  StanIO's tested code instead of rewriting it.
+* **Result-reading correctness** (array/tuple/complex reshaping). StanIO's
+  code was rewritten, not reused, so it has less field use. Unit tests cover
+  arrays, matrices, complex and (nested, arrayed) tuples. The PosteriorDB
+  regression set in phase 5 should widen this.
+* **Untested platforms.** Only macOS with CmdStan 2.40 is tested.
+
+## 7. Known issues and follow-ups
+
+* Windows untested: path quoting, `mingw32-make`, `.exe` names (phase 5).
+* CmdStan's makefile cannot build in a `tmpdir` whose path has spaces.
+* In the same `tmpdir`, an existing executable is reused by mtime, so
+  changing `stanc_options` needs `compile!(m; force = true)`.
+* A cached executable keeps the path of the `.stan` file it was built from,
+  so CmdStan's messages can name a file in an older `tmpdir`.
+* CmdStan writes `profile.csv` into the current directory for programs with
+  `profile` blocks unless `OutputSettings(profile_file = true)` is set.
+* `stansummary` (CmdStan 2.40) hangs on complex columns; `stan_summary`
+  works around it. Worth reporting upstream.
+* InferenceObjects 0.4.17 overflows the stack on complex arrays; the
+  extension splits them into `_real`/`_imag`.
+* `check_data` checks names, dimensions and int-ness, not sizes or bounds.
+* Without `init`, `quap` can stop on a parameter bound (Hessian `NaN`); the
+  error says so.
+* Method help pages in `docs/src/methods` still have v10 comparison tables
+  to finish in phase 5 (migration guide).

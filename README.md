@@ -60,4 +60,4 @@ Results feed other methods: `Laplace(mode = opt)`,
 `LogProb(constrained_params = (theta = 0.3,))`, and `quap(m; data)` (Optimize
 + Laplace, replacing StanQuap.jl). See [docs/src/chaining.md](docs/src/chaining.md).
 
-Status: **phase 4** (method chaining) done. Windows is untested. See [docs/src/plan.md](docs/src/plan.md); method help is in [docs/src/methods](docs/src/methods).
+Status: **phase 4** (method chaining) done. Windows is untested. See [planning_docs/plan.md](planning_docs/plan.md); method help is in [docs/src/methods](docs/src/methods).

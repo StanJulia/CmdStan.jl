@@ -65,5 +65,5 @@ stan(m, Optimize(); data, init = (theta = 0.5,))
 |---|---|
 | `om = OptimizeModel(name, src)` | `m = StanModel(name, src)`, the same for every method |
 | `stan_optimize(om; data)` | `stan(m, Optimize(); data)` |
-| `read_optimize(om)` | not yet: result reading is plan phase 3 |
+| `read_optimize(om)` | `stan_variables(opt)` (the optimum), `stan_variable(opt, :name)` |
 | — | `jacobian = true` (MAP), which feeds [`Laplace`](laplace.md) |
