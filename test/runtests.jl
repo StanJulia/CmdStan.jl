@@ -1,4 +1,5 @@
-using CmdstanJ, Test
+using CmdstanJ, Test, Tables
+using DataFrames, MCMCChains, InferenceObjects
 
 const S = CmdstanJ
 args(m) = S.method_args(m)
@@ -80,6 +81,32 @@ end
     @test S.min_cmdstan_version(Sample()) == v"2.28.0"
 end
 
+@testset "CSV header parsing (no CmdStan needed)" begin
+    hdr = ["lp__", "theta", "b.1", "b.2", "z.real", "z.imag",
+           "w.1.real", "w.1.imag", "w.2.real", "w.2.imag",
+           "t:1", "t:2.1", "t:2.2", "M.1.1", "M.2.1", "M.1.2", "M.2.2",
+           "at.1:1", "at.1:2", "at.2:1", "at.2:2", "n:1", "n:2:1", "n:2:2"]
+    vs = parse_variables(hdr)
+    @test [v.name for v in vs] == ["lp__", "theta", "b", "z", "w", "t", "M", "at", "n"]
+    byname = Dict(v.name => v for v in vs)
+    @test byname["b"].dims == (2,) && byname["b"].cols == 3:4
+    @test byname["z"].kind == :complex && byname["z"].dims == ()
+    @test byname["w"].kind == :complex && byname["w"].dims == (2,)
+    @test byname["t"].kind == :tuple && length(byname["t"].elements) == 2
+    @test byname["M"].dims == (2, 2)
+    @test byname["at"].kind == :tuple && byname["at"].dims == (2,)
+
+    data = Float64[0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23
+                   0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23]
+    @test S.extract(byname["theta"], data) == [1.0, 1.0]
+    @test S.extract(byname["M"], data)[1, :, :] == [13 15; 14 16]
+    @test S.extract(byname["z"], data)[1] == 4 + 5im
+    @test S.extract(byname["w"], data)[1, :] == [6 + 7im, 8 + 9im]
+    @test S.extract(byname["t"], data)[1] == (10.0, [11.0, 12.0])
+    @test S.extract(byname["at"], data)[1, :] == [(17.0, 18.0), (19.0, 20.0)]
+    @test S.extract(byname["n"], data)[2] == (21.0, (22.0, 23.0))
+end
+
 home = try cmdstan_home() catch; "" end
 if isempty(home) || !isdir(home)
     @info "CmdStan not found: skipping end-to-end tests"
@@ -151,6 +178,13 @@ end
     m1.stanc_options = ["--O0"]
     @test S.cache_key(m1) != k1
 
+    # A relative tmpdir works (make runs in CmdStan's folder).
+    cd(mktempdir()) do
+        mr = StanModel("rel", "parameters { real x; } model { x ~ normal(0, 1); }";
+                       tmpdir = "relative_dir", cache = false)
+        @test isabspath(mr.tmpdir) && isfile(mr.exec_path)
+    end
+
     # stanc errors are reported without starting the C++ build.
     err = try StanModel("bad", "parameters { real x } model { }"); "" catch e; e end
     @test err isa StanModelError && occursin("Syntax error", err.message)
@@ -215,6 +249,116 @@ end
     err = try fetch(job); nothing catch e; e end
     @test err isa StanRunError && err.result.cancelled
     @test istaskdone(job)
+end
+
+@testset "reading results, all methods" begin
+    m = StanModel("rd", """
+    data { int N; array[N] int y; }
+    parameters { real<lower=0,upper=1> theta; vector[2] b; }
+    model { y ~ bernoulli(theta); b ~ normal(0, 1); }
+    generated quantities {
+      int yr = bernoulli_rng(theta);
+      complex z = to_complex(theta, 2 * theta);
+      tuple(real, array[2] int) t = (theta, {1, 2});
+      matrix[2, 2] M = [[1, 2], [3, 4]];
+    }
+    """)
+    data = (N = 4, y = [0, 1, 0, 1])
+    s = stan(m, Sample(num_samples = 50, num_warmup = 100, save_warmup = true,
+                       save_metric = true); data, num_chains = 2, seed = 1,
+             output = OutputSettings(save_cmdstan_config = true))
+
+    @test size(draws(s)) == (50, 20, 2)
+    @test size(draws(s; warmup = true)) == (150, 20, 2)
+    @test column_names(s)[8] == "theta"
+    sv = stan_variables(s)
+    @test keys(sv) == (:theta, :b, :yr, :z, :t, :M)
+    @test size(sv.theta) == (100,) && size(sv.b) == (100, 2) && size(sv.M) == (100, 2, 2)
+    @test sv.M[1, :, :] == [1 2; 3 4]
+    @test sv.z ≈ complex.(sv.theta, 2 .* sv.theta) rtol = 1e-6   # CSV has 8 sig figs
+    @test sv.t[1] == (sv.theta[1], [1.0, 2.0])
+    @test stan_variable(s, :theta) == sv.theta
+    @test stan_variable(s, "theta"; warmup = true)[101:150] == sv.theta[1:50]
+    @test_throws ArgumentError stan_variable(s, :nope)
+    mv = method_variables(s)
+    @test :lp__ in keys(mv) && size(mv.lp__) == (50, 2)
+
+    md = stan_metadata(s)
+    @test md.config["sample.num_warmup"] == 100 && md.config["random.seed"] == 1
+    @test length(md.stepsize) == 2 && all(>(0), md.stepsize)
+    @test md.num_warmup_draws == [100, 100]
+    @test length(md.inv_metric[1]) == 3
+    @test metric(s)[1]["stepsize"] ≈ md.stepsize[1] rtol = 1e-4
+    @test cmdstan_config(s)["method"]["value"] == "sample"
+
+    t = table(s)
+    @test keys(t)[1:3] == (:chain, :draw, :lp__) && length(t.chain) == 100
+    @test t.theta == sv.theta
+    @test Tables.istable(s) && Tables.columns(s).theta == sv.theta
+
+    nt = namedtuple(s)
+    @test nt.theta == sv.theta && nt.treedepth__ isa Vector{Int} && nt.divergent__ isa Vector{Bool}
+    ntc = namedtuple(s; by_chain = true, include_internals = false)
+    @test size(ntc.b) == (50, 2, 2) && !haskey(ntc, :lp__)
+    @test ntc.b[:, 2, 1] == sv.b[51:100, 1]
+    @test eltype(t.treedepth__) == Int && eltype(t.divergent__) == Bool
+
+    # Extensions
+    df = DataFrame(s)
+    @test size(df) == (100, 22) && df.theta == sv.theta
+    nd = DataFrame(s; nested = true)
+    @test names(nd)[end-5:end] == ["theta", "b", "yr", "z", "t", "M"]
+    @test nd.M[1] == [1 2; 3 4] && nd.b[51] == sv.b[51, :]
+    @test size(DataFrame(s; warmup = true), 1) == 300
+    ch = Chains(s)
+    @test size(ch) == (50, 20, 2)
+    @test :lp__ in names(ch, :internals) && :theta in names(ch, :parameters)
+    id = @test_logs (:warn, r"tuples") inferencedata(s; posterior_predictive_var = :yr)
+    @test keys(id.sample_stats) == (:lp, :acceptance_rate, :step_size, :tree_depth,
+                                    :n_steps, :diverging, :energy)
+    @test keys(id.posterior) == (:theta, :b, :z_real, :z_imag, :M)
+    @test :yr in keys(id.posterior_predictive)
+    @test size(id.posterior.b) == (50, 2, 2) && size(id.warmup_posterior.theta) == (100, 2)
+    @test_throws ArgumentError inferencedata(s; log_likelihood_var = :nope)
+
+    ss = stan_summary(s)
+    @test ss.name[1] == "lp__" && "theta" in ss.name && !any(startswith("z"), ss.name)
+    @test :R_hat in keys(ss)
+
+    o = stan(m, Optimize(); data)
+    @test stan_variable(o, :theta) isa Float64 && 0.3 < stan_variable(o, :theta) < 0.7
+    @test stan_variable(o, :M) == [1 2; 3 4]
+    oi = stan(m, Optimize(save_iterations = true); data)
+    @test size(draws(oi), 1) > 1
+    @test stan_variable(oi, :theta) == draws(oi)[end, 3, 1]
+
+    v = stan(m, Variational(output_samples = 30); data, seed = 1)
+    @test size(draws(v)) == (30, 16, 1)
+    @test variational_params(v).theta isa Float64
+
+    p = stan(m, Pathfinder(num_draws = 20, num_paths = 2, psis_resample = false); data, seed = 1)
+    @test size(draws(p), 1) == 40 && column_names(p)[1:2] == ["lp_approx__", "lp__"]
+
+    l = stan(m, Laplace(mode = o.output_files[1], draws = 25); data, seed = 1)
+    @test size(stan_variable(l, :b)) == (25, 2)
+
+    g = stan(m, GenerateQuantities(fitted_params = s.output_files[1]); data, seed = 2)
+    @test size(draws(g), 1) == 50
+    @test stan_variable(g, :theta) == stan_variable(s, :theta)[1:50]   # from the fit
+    @test "yr" in column_names(g)
+
+    pfile = joinpath(m.tmpdir, "p.json")
+    write(pfile, "{\"theta\": 0.3, \"b\": [0.1, 0.2]}")
+    lp = table(stan(m, LogProb(constrained_params = pfile); data))
+    @test keys(lp)[3:4] == (:lp__, :g_theta) && lp.var"g_b.1" == [-0.1]
+
+    d = stan(m, Diagnose(); data, seed = 1)
+    dt = table(d)
+    @test dt.param_idx == [0, 1, 2] && all(abs.(dt.error) .< 1e-5)
+    @test read_diagnose(d.output_files[1]).log_prob isa Float64
+    @test_throws ArgumentError draws(d)
+    @test DataFrame(d).param_idx == [0, 1, 2]
+    @test_throws ArgumentError inferencedata(o)
 end
 end
 

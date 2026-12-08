@@ -28,7 +28,10 @@ struct StanResult{M<:StanMethod}
     diagnostic_files::Vector{String}
     profile_files::Vector{String}
     cancelled::Bool
+    cache::Base.RefValue{Any}      # parsed output files, see stan_csvs
 end
+
+StanResult(args...) = StanResult(args..., Ref{Any}(nothing))
 
 Base.success(r::StanResult) = !r.cancelled && all(==(0), r.returncodes)
 method_name(r::StanResult) = method_name(r.method)

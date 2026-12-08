@@ -17,6 +17,7 @@ module CmdstanJ
 using JSON
 using SHA: SHA
 using Scratch: @get_scratch!
+import Tables
 
 include("cmdstan/home.jl")
 include("model/StanModel.jl")
@@ -36,6 +37,9 @@ include("run/cmdline.jl")
 include("run/stan.jl")
 
 include("results/StanResult.jl")
+include("results/variables.jl")
+include("results/csv.jl")
+include("results/read.jl")
 
 export
     # CmdStan installation
@@ -50,6 +54,12 @@ export
     # Running
     stan, cmdline,
     # Results
-    StanResult, StanRunError, StanRun, method_name
+    StanResult, StanRunError, StanRun, method_name,
+    # Reading results
+    read_stan_csv, StanCSV, StanVariable, parse_variables, read_diagnose,
+    draws, column_names, stan_variable, stan_variables, method_variables,
+    variational_params, stan_metadata, metric, cmdstan_config, table, stan_summary, namedtuple,
+    # Implemented by package extensions
+    inferencedata
 
 end # module

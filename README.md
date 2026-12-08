@@ -41,5 +41,18 @@ process per chain (`chains = :processes`), take per-chain inits
 `fetch` or `kill`). A failed run throws a `StanRunError` that shows CmdStan's
 output.
 
-Status: **phase 2** (running) done, apart from Windows testing. Runs all methods and
-returns file paths, but does not yet read results into Julia tables. See [docs/src/plan.md](docs/src/plan.md); method help is in [docs/src/methods](docs/src/methods).
+Results read straight into Julia:
+
+```julia
+draws(fit)                 # draws × columns × chains
+stan_variable(fit, :theta) # shaped as declared, chains stacked
+stan_variables(opt)        # optimum values as a NamedTuple
+namedtuple(fit)            # variables and sampler columns in one NamedTuple
+stan_summary(fit)          # CmdStan's stansummary as a table
+
+DataFrame(fit; nested = true)   # using DataFrames
+Chains(fit)                     # using MCMCChains
+inferencedata(fit)              # using InferenceObjects
+```
+
+Status: **phase 3** (reading results) done. Windows is untested. See [docs/src/plan.md](docs/src/plan.md); method help is in [docs/src/methods](docs/src/methods).

@@ -53,6 +53,7 @@ function StanModel(name::AbstractString, source::AbstractString;
         include_paths::AbstractVector{<:AbstractString} = String[],
         cache::Bool = true)
     isempty(strip(source)) && throw(ArgumentError("Stan program `$name` is empty"))
+    tmpdir = abspath(tmpdir)     # make runs in CmdStan's folder
     isdir(tmpdir) || mkpath(tmpdir)
     base = joinpath(tmpdir, name)
     exec_path = Sys.iswindows() ? base * ".exe" : base

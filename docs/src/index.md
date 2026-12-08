@@ -16,6 +16,10 @@ One compiled `StanModel`, every CmdStan method, all run with
 | [`LogProb`](methods/log_prob.md) | `log_prob` | Log density and gradient at given values |
 | [`Diagnose`](methods/diagnose.md) | `diagnose` | Check gradients against finite differences |
 
+## Results
+
+See [Reading results](results.md).
+
 ## Roadmap
 
 See the [plan](plan.md).

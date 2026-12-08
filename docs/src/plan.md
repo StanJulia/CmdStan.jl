@@ -160,22 +160,51 @@ Notes from phase 2:
   `OutputSettings(profile_file = true)` is set.
 * The default `num_chains` is still 1 (open decision in section 5).
 
-### Phase 3: reading results
-* Readers by method:
-  * sample, laplace, pathfinder, variational → draws (+ sampler diagnostics,
-    with metadata parsed from the CSV header comments)
-  * optimize → point estimate (+ iterations if `save_iterations`)
-  * generate_quantities → draws joined with the fitted params
-  * log_prob → lp and gradient table
-  * diagnose → gradient comparison table
-  * Sampler metric / stepsize (`save_metric` JSON), and the config JSON
-    (`save_cmdstan_config`).
-* `stansummary` integration (`summary(fit)`), with a pure-Julia
-  ESS/R̂ option later.
-* **Merge StanIO in.** Move its reshape and array-of-structs logic here once,
-  and delete the copies in StanSample.
-* Move the v10 extensions over (DataFrames, NamedTuples, InferenceData,
-  MCMCChains), dispatching on `StanResult{<:StanMethod}`.
+### Phase 3: reading results ✅ (done)
+* **Own Stan CSV reader** (`read_stan_csv` → `StanCSV`): header comments
+  parsed into a flat config `Dict` (`"sample.adapt.delta" => 0.8`), the
+  warmup/draws boundary (`# Adaptation terminated`), step size, inverse
+  metric (diag or dense) and timing. No CSV/DataFrames dependency.
+* **StanIO's variable logic merged in** (`parse_variables`, `extract`):
+  scalars, vectors, matrices (column-major, as in Julia), complex values and
+  tuples, including arrays of tuples and nested tuples. Rewritten rather than
+  copied: StanIO's tuple extraction had shape problems, and it had no complex
+  support. Integers stay `Float64`, as in the CSV.
+* **Readers on `StanResult`, the same for every method:** `draws`
+  (draws × columns × chains), `column_names`, `stan_variable`/`stan_variables`
+  (`(ndraws, dims...)` with chains stacked; the optimum's value for
+  `Optimize`), `method_variables` (`__` columns), `stan_metadata`, and `table`
+  (a Tables.jl column table, so `DataFrame(result)` works).
+  * Per method: `Sample` skips saved warmup unless `warmup = true`;
+    `Variational` drops the mean row (`variational_params`); `Optimize` with
+    `save_iterations` has one row per iteration; `GenerateQuantities` joins
+    the fitted draws with the new quantities; `LogProb` gives an
+    `lp__, g_…` table; `Diagnose` gives the gradient comparison table
+    (`read_diagnose`).
+  * `metric(fit)` reads the `save_metric` JSON files, and `cmdstan_config(r)`
+    reads the `save_cmdstan_config` JSON.
+* **`stan_summary(fit)`** runs `bin/stansummary` and returns a column table
+  (`print = true` also shows its report). CmdStan 2.40's `stansummary` hangs
+  on complex columns, so they are removed from copies it reads.
+* **Fixed (phase 1):** a relative `tmpdir` broke compilation.
+* **NamedTuples (core):** `namedtuple(r; by_chain, include_internals)`
+  covers v10's `:namedtuple` and `:permuted_namedtuples`. Integer `__`
+  columns are `Int`, and `divergent__` is `Bool` (also in `table`).
+* **Extensions:**
+  * DataFrames: `DataFrame(r; nested, warmup)`. Flat by default
+    (`:dataframe`); `nested = true` gives one column per variable
+    (`:nesteddataframe`).
+  * MCMCChains: `Chains(r)` with `:parameters` and `:internals` sections.
+  * InferenceObjects: `inferencedata(r; log_likelihood_var,
+    posterior_predictive_var, predictions_var, include_warmup)`, with ArviZ
+    sample_stats names and `warmup_*` groups. Tuples are left out; complex
+    variables are split into `_real`/`_imag`, because InferenceObjects
+    0.4.17 overflows the stack on complex arrays.
+  * **Dropped** (decided): AxisKeys and MonteCarloMeasurements.
+* `metadata` was renamed `stan_metadata`: DataFrames exports `metadata`
+  (DataAPI), so the two clashed.
+* **Not done:** deleting the copies in StanSample (v10 is frozen per phase 5,
+  so they stay). A pure-Julia ESS/R̂ (later).
 
 ### Phase 4: method chaining (the payoff of a single package)
 * `Laplace(mode = opt_result)`: take an `Optimize` result directly.
