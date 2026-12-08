@@ -49,6 +49,7 @@ stan_variable(fit, :theta) # shaped as declared, chains stacked
 stan_variables(opt)        # optimum values as a NamedTuple
 namedtuple(fit)            # variables and sampler columns in one NamedTuple
 stan_summary(fit)          # CmdStan's stansummary as a table
+sampler_diagnostics(fit)   # bin/diagnose's checks as values; .ok is the verdict
 
 DataFrame(fit; nested = true)   # using DataFrames
 Chains(fit)                     # using MCMCChains

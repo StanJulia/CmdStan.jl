@@ -15,6 +15,7 @@ stan_metadata(fit)             # config, stepsize, inv_metric, timing per chain
 namedtuple(fit)                # variables and __ columns in one NamedTuple
 table(fit)                     # column table with chain and draw columns
 stan_summary(fit)              # CmdStan's stansummary as a column table
+sampler_diagnostics(fit)       # bin/diagnose checks as values (.ok, .divergent, …)
 ```
 
 `warmup = true` (on `draws`, `stan_variable`, `stan_variables`,
@@ -105,3 +106,23 @@ Tuple variables are left out with a warning. A complex variable `z` becomes
 returns columns `name`, `Mean`, `MCSE`, `StdDev`, `MAD`, the percentiles,
 `ESS_bulk`, `ESS_tail`, `ESS_bulk/s` and `R_hat`. Complex variables are left
 out, because `stansummary` in CmdStan 2.40 hangs on them.
+
+## Sampler diagnostics
+
+`sampler_diagnostics(fit; print = false)` makes the checks of CmdStan's
+`bin/diagnose` and returns them as values (it replaces v10's `diagnose(sm)`):
+
+```julia
+dg = sampler_diagnostics(fit)
+dg.ok              # false if any check below flags a problem
+dg.divergent       # divergent transitions, per chain
+dg.treedepth_hits  # transitions at dg.max_depth, per chain
+dg.ebfmi           # E-BFMI per chain (flagged below 0.3)
+dg.high_rhat       # variables with R̂ above 1.015 (CmdStan reports "1.01")
+dg.low_ess         # variables with fewer than 0.001 effective draws per draw
+```
+
+`print = true` also prints `bin/diagnose`'s report. The thresholds are
+keywords (`rhat_max`, `ess_min_ratio`, `ebfmi_min`). E-BFMI is per chain;
+CmdStan computes one value over all chains joined. Only `Sample` results;
+with `algorithm = :fixed_param` only R̂ and ESS are checked.

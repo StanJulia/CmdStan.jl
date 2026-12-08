@@ -444,6 +444,43 @@ end
     @test err === nothing || (err isa StanRunError && occursin("Hint", sprint(showerror, err)))
 end
 
+@testset "sampler_diagnostics agrees with bin/diagnose" begin
+    funnel = StanModel("funnel", """
+    parameters { real y; vector[9] x; }
+    model { y ~ normal(0, 3); x ~ normal(0, exp(y / 2)); }
+    """)
+    good = StanModel("std_normal", "parameters { real y; } model { y ~ std_normal(); }")
+    for (m, kw) in ((funnel, (; seed = 1)), (good, (; seed = 1)))
+        fit = stan(m; num_chains = 4, kw...)
+        dg = sampler_diagnostics(fit)
+        report = S.diagnose_report(fit)
+        @test dg.ok == occursin("no problems detected", report)
+        @test length(dg.divergent) == length(dg.ebfmi) == 4
+        n = sum(dg.divergent)
+        @test n == 0 ? occursin("No divergent transitions", report) :
+                       occursin("$n of 4000", report)
+        h = sum(dg.treedepth_hits)
+        @test h == 0 ? occursin("Treedepth satisfactory", report) : occursin("$h of 4000", report)
+        @test isempty(dg.high_rhat) == occursin("R-hat values satisfactory", report)
+        isempty(dg.high_rhat) || @test occursin(join(dg.high_rhat, ", "), report)
+    end
+    funnel_dg = sampler_diagnostics(stan(funnel; num_chains = 4, seed = 1))
+    @test !funnel_dg.ok && funnel_dg.max_depth == 10 && "y" in funnel_dg.high_rhat
+    @test any(<(0.3), funnel_dg.ebfmi)
+    # print = true shows CmdStan's report
+    out = mktemp() do path, io
+        redirect_stdout(() -> sampler_diagnostics(stan(good; seed = 2); print = true), io)
+        flush(io); read(path, String)
+    end
+    @test occursin("Processing complete", out)
+    # Looser thresholds clear the R̂ flags
+    @test isempty(sampler_diagnostics(stan(funnel; num_chains = 4, seed = 1); rhat_max = 10).high_rhat)
+    # fixed_param: no sampler columns, only R̂ and ESS
+    fp = sampler_diagnostics(stan(good, Sample(algorithm = :fixed_param); num_chains = 2))
+    @test fp.max_depth === nothing && isempty(fp.divergent) && isempty(fp.ebfmi)
+    @test_throws ArgumentError sampler_diagnostics(stan(good, Optimize()))
+end
+
 include("input_cases.jl")
 end
 

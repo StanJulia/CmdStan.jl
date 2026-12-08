@@ -41,6 +41,7 @@ include("results/StanResult.jl")
 include("results/variables.jl")
 include("results/csv.jl")
 include("results/read.jl")
+include("results/diagnostics.jl")
 
 include("chaining.jl")
 include("quap.jl")
@@ -62,7 +63,7 @@ export
     # Reading results
     read_stan_csv, StanCSV, StanVariable, parse_variables, read_diagnose,
     draws, column_names, stan_variable, stan_variables, method_variables,
-    variational_params, stan_metadata, metric, cmdstan_config, table, stan_summary, namedtuple,
+    variational_params, stan_metadata, metric, cmdstan_config, table, stan_summary, sampler_diagnostics, namedtuple,
     # Quadratic approximation
     quap, QuapResult,
     # Implemented by package extensions

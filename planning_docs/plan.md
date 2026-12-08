@@ -19,7 +19,7 @@ StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
 | 5 migration and release | **in progress**: compatibility package started, examples ported, v10 input cases in tests | |
 | 6 later / optional | open | |
 
-209 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
+226 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
 skipped when CmdStan is not found. Known issues are collected in section 7.
 
 ---
@@ -337,6 +337,7 @@ Settled:
 | Name clash | `metadata` → `stan_metadata` (DataFrames exports `metadata`) |
 | v10 compatibility | separate package `CmdstanJCompatibilityLayer`, one package for all v10 packages |
 | Per-chain data | rejected with an `ArgumentError` (v10 took `data = [d1, d2, …]`): chains fit to different data would be pooled as one posterior; use one `stan` call per data set. The compat layer may emulate v10 with separate runs |
+| v10 `diagnose(sm)` | `sampler_diagnostics(fit; print = false)`: `bin/diagnose`'s checks as values (per-chain divergences, tree depth hits, E-BFMI; R̂ and ESS flags; `ok`), with CmdStan's thresholds as keywords; `print = true` shows `bin/diagnose`'s report. Not named `diagnose`, to keep it apart from the `Diagnose` method |
 | Examples | separate package `CmdstanJExamples`; unchanged v10 scripts are the compat layer's tests; v10 input cases are CmdstanJ tests |
 
 Open:
@@ -383,8 +384,5 @@ Open:
   error says so.
 * Method help pages in `docs/src/methods` still have v10 comparison tables
   to finish in phase 5 (migration guide).
-* v10's `diagnose(sm)` ran CmdStan's `bin/diagnose` on sample output;
-  CmdstanJ has no wrapper. The ported example uses divergences, ESS and R̂
-  from `namedtuple`/`stan_summary` instead.
 * The default `num_chains = 1` showed in every ported example: most now pass
   `num_chains = 4` to match v10 (see the open decision in section 5).
