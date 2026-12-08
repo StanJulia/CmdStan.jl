@@ -36,3 +36,5 @@ end
 method_name(::Pathfinder) = "pathfinder"
 
 method_args(p::Pathfinder) = kvs(p, fieldnames(Pathfinder)...)
+
+min_cmdstan_version(::Pathfinder) = v"2.33.0"

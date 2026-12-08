@@ -26,3 +26,5 @@ function method_args(l::LogProb)
         throw(ArgumentError("LogProb: set exactly one of unconstrained_params / constrained_params"))
     kvs(l, :unconstrained_params, :constrained_params, :jacobian)
 end
+
+min_cmdstan_version(::LogProb) = v"2.31.0"

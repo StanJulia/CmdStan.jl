@@ -15,6 +15,8 @@ See `docs/src/plan.md` for the roadmap.
 module CmdstanJ
 
 using JSON
+using SHA: SHA
+using Scratch: @get_scratch!
 
 include("cmdstan/home.jl")
 include("model/StanModel.jl")
@@ -39,7 +41,7 @@ export
     # CmdStan installation
     cmdstan_home, set_cmdstan_home!, cmdstan_version,
     # Model
-    StanModel, compile!, StanModelError,
+    StanModel, compile!, StanModelError, model_info, check_data, clear_cache,
     # Methods
     StanMethod, Sample, Optimize, Variational, Pathfinder, Laplace,
     GenerateQuantities, LogProb, Diagnose,

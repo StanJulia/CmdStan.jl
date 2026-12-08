@@ -2,11 +2,16 @@
     stan(model::StanModel, method::StanMethod = Sample();
          data = nothing, init = nothing, seed = nothing,
          num_chains = 1, num_threads = nothing,
-         output = OutputSettings(), show_logging = false) -> StanResult
+         output = OutputSettings(), show_logging = false,
+         check_data = true) -> StanResult
 
 Run any CmdStan method on a compiled model. `data`/`init` may be a `Dict`,
 a `NamedTuple` (written to JSON), or a path to an existing JSON file. `init`
 may also be a number (CmdStan's uniform init radius).
+
+With `check_data = true`, `data` is checked against the program's `data`
+block first (see [`check_data`](@ref)). An older CmdStan than the method needs
+gives an error before anything runs.
 
 Chains use CmdStan's own `num_chains` (one process, `num_threads` C++ threads)
 for methods that support it. Running several Julia-level processes, as v10
@@ -16,9 +21,12 @@ function stan(model::StanModel, method::StanMethod = Sample();
         data = nothing, init = nothing, seed = nothing,
         num_chains::Int = 1, num_threads = nothing,
         output::OutputSettings = OutputSettings(),
-        show_logging::Bool = false)
+        show_logging::Bool = false,
+        check_data::Bool = true)
 
-    isfile(model.exec_path) || compile!(model)
+    isfile(model.exec_path) && model.info !== nothing || compile!(model)
+    check_cmdstan_version(model, method)
+    check_data && CmdstanJ.check_data(model, data)
     name = method_name(method)
     base = output_base(model) * "_" * name
 
@@ -55,4 +63,13 @@ function output_files(file, n)
     n == 1 && return [file]
     root, ext = splitext(file)
     ["$(root)_$(i)$(ext)" for i in 1:n]
+end
+
+function check_cmdstan_version(model::StanModel, method::StanMethod)
+    v = cmdstan_version(model.cmdstan_home)
+    need = min_cmdstan_version(method)
+    v === nothing || v >= need || throw(ArgumentError(
+        "method=$(method_name(method)) needs CmdStan ≥ $need; " *
+        "$(model.cmdstan_home) is CmdStan $v"))
+    nothing
 end

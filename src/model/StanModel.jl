@@ -10,12 +10,28 @@ Base.showerror(io::IO, e::StanModelError) =
     print(io, "StanModelError: compiling model `", e.name, "` failed:\n", e.message)
 
 """
-    StanModel(name, source; tmpdir = mktempdir(), compile = true)
+    StanModel(name, source; kwargs...)
+    StanModel(path_to_stan_file; kwargs...)
 
 A Stan program, compiled once and usable with every CmdStan method.
 
-Unlike the v10 packages (`SampleModel`, `OptimizeModel`, ...), the model holds
-*no* method settings. Those live in the method objects passed to [`stan`](@ref).
+The model holds *no* method settings, unlike the v10 packages (`SampleModel`,
+`OptimizeModel`, ...). Those live in the method objects passed to [`stan`](@ref).
+
+The one-argument form reads a `.stan` file. The model name is the file name
+without `.stan`, and the file's directory is added to `include_paths`.
+
+Keyword arguments:
+
+* `tmpdir = mktempdir()`: where the `.stan` file, executable and outputs go.
+* `compile = true`: compile now. Otherwise [`stan`](@ref) compiles on first use.
+* `stanc_options = String[]`: extra stanc3 flags, e.g. `["--O1"]`.
+  They are added to the `STANCFLAGS` already set in CmdStan's `make/local`.
+* `cpp_options = Dict()`: make variables, e.g.
+  `Dict("STAN_THREADS" => true, "STAN_OPENCL" => true)`.
+* `include_paths = String[]`: directories searched by `#include`.
+* `cache = true`: reuse an executable built earlier from the same program,
+  options and CmdStan installation (see [`clear_cache`](@ref)).
 """
 mutable struct StanModel
     name::String
@@ -23,29 +39,61 @@ mutable struct StanModel
     tmpdir::String
     exec_path::String
     cmdstan_home::String
+    stanc_options::Vector{String}
+    cpp_options::Dict{String,String}
+    include_paths::Vector{String}
+    cache::Bool
+    info::Union{Nothing,Dict{String,Any}}
 end
 
 function StanModel(name::AbstractString, source::AbstractString;
-        tmpdir::AbstractString = mktempdir(), compile::Bool = true)
+        tmpdir::AbstractString = mktempdir(), compile::Bool = true,
+        stanc_options::AbstractVector{<:AbstractString} = String[],
+        cpp_options::AbstractDict = Dict{String,String}(),
+        include_paths::AbstractVector{<:AbstractString} = String[],
+        cache::Bool = true)
+    isempty(strip(source)) && throw(ArgumentError("Stan program `$name` is empty"))
     isdir(tmpdir) || mkpath(tmpdir)
     base = joinpath(tmpdir, name)
     exec_path = Sys.iswindows() ? base * ".exe" : base
-    m = StanModel(name, strip(source), tmpdir, exec_path, "")
+    cpp = Dict{String,String}(string(k) => cpp_value(v) for (k, v) in cpp_options)
+    m = StanModel(name, strip(source), tmpdir, exec_path, "",
+        collect(String, stanc_options), cpp, map(abspath, include_paths), cache, nothing)
     compile && compile!(m)
     m
 end
 
+function StanModel(file::AbstractString; include_paths = String[], kwargs...)
+    endswith(file, ".stan") || throw(ArgumentError(
+        "expected a path to a .stan file, got \"$file\". Use StanModel(name, source) for program text."))
+    isfile(file) || throw(ArgumentError("Stan file not found: $file"))
+    name = splitext(basename(file))[1]
+    StanModel(name, read(file, String);
+        include_paths = [dirname(abspath(file)); include_paths], kwargs...)
+end
+
+cpp_value(v::Bool) = v ? "true" : "false"
+cpp_value(v) = string(v)
+
 stan_file(m::StanModel) = joinpath(m.tmpdir, m.name * ".stan")
 output_base(m::StanModel) = joinpath(m.tmpdir, m.name)
+
+"All stanc3 flags for this model: `stanc_options` plus `--include-paths`."
+function stanc_flags(m::StanModel)
+    flags = copy(m.stanc_options)
+    isempty(m.include_paths) || push!(flags, "--include-paths=" * join(m.include_paths, ","))
+    flags
+end
+
+stanc_path(home = cmdstan_home()) =
+    joinpath(home, "bin", Sys.iswindows() ? "stanc.exe" : "stanc")
 
 """
     compile!(m::StanModel; force = false)
 
-Write the `.stan` file and build the executable with CmdStan's makefile.
-Skips the build when the executable is newer than the source, unless `force`.
-
-TODO (plan phase 1): stanc/C++ flags, `STAN_THREADS`, include paths, reuse of a
-cached executable keyed on the source hash.
+Check the program with `stanc --info`, then build the executable with CmdStan's
+makefile. Skips the build when the executable is up to date or, with
+`m.cache`, when the same program was built before. `force = true` always rebuilds.
 """
 function compile!(m::StanModel; force::Bool = false)
     home = cmdstan_home()
@@ -54,15 +102,149 @@ function compile!(m::StanModel; force::Bool = false)
     if !isfile(file) || read(file, String) != m.source
         write(file, m.source)
     end
+    m.info = stanc_info(m)
     if !force && isfile(m.exec_path) && mtime(m.exec_path) >= mtime(file)
         return m
     end
+    cached = cached_exec_path(m)
+    if !force && m.cache && isfile(cached)
+        cp(cached, m.exec_path; force = true)
+        return m
+    end
+
+    make_vars = ["$k=$v" for (k, v) in sort!(collect(m.cpp_options))]
+    cmd = `$(make_command()) -C $home $make_vars $(m.exec_path)`
+    # Through the environment (not the make command line) so that CmdStan's
+    # own `STANCFLAGS+=` in make/local still applies.
+    flags = stanc_flags(m)
+    isempty(flags) || (cmd = addenv(cmd, "STANCFLAGS" => join(flags, " ")))
     err = IOBuffer()
-    ok = success(pipeline(
-        `$(make_command()) -C $home $(m.exec_path)`; stdout = devnull, stderr = err))
+    ok = success(pipeline(ignorestatus(cmd); stdout = devnull, stderr = err))
     ok || throw(StanModelError(m.name, String(take!(err))))
+    if m.cache
+        mkpath(dirname(cached))
+        cp(m.exec_path, cached; force = true)
+    end
     m
 end
+
+"""
+    stanc_info(m::StanModel) -> Dict
+
+Run `stanc --info`: the program's data, parameters, generated quantities and
+included files. Throws `StanModelError` with stanc's message on a syntax or
+type error, before the slower C++ build starts.
+"""
+function stanc_info(m::StanModel)
+    out, err = IOBuffer(), IOBuffer()
+    cmd = `$(stanc_path(m.cmdstan_home)) --info $(stanc_flags(m)) $(stan_file(m))`
+    ok = success(pipeline(ignorestatus(cmd); stdout = out, stderr = err))
+    ok || throw(StanModelError(m.name, String(take!(err))))
+    convert(Dict{String,Any}, JSON.parse(String(take!(out)); dicttype = Dict{String,Any}))
+end
+
+"""
+    model_info(m::StanModel) -> Dict
+
+`stanc --info` for a compiled model: keys `"inputs"`, `"parameters"`,
+`"transformed parameters"`, `"generated quantities"`, each a name ⇒
+`Dict("type" => …, "dimensions" => …)`.
+"""
+function model_info(m::StanModel)
+    m.info === nothing && (m.cmdstan_home = cmdstan_home(); write(stan_file(m), m.source);
+                           m.info = stanc_info(m))
+    m.info
+end
+
+# --- executable cache --------------------------------------------------------
+
+cache_dir() = @get_scratch!("executables")
+
+"""
+    clear_cache()
+
+Delete all executables cached by CmdstanJ.
+"""
+clear_cache() = (rm(cache_dir(); force = true, recursive = true); nothing)
+
+"""
+Cache key: everything that changes the executable. That is the program, the
+included files, the stanc and make options, the CmdStan installation and its
+`make/local`.
+"""
+function cache_key(m::StanModel)
+    ctx = SHA.SHA256_CTX()
+    feed(s) = SHA.update!(ctx, codeunits(string(s, '\0')))
+    feed(m.source)
+    for f in sort(String[get(m.info, "included_files", String[])...])
+        feed(f); isfile(f) && feed(read(f, String))
+    end
+    foreach(feed, stanc_flags(m))
+    foreach(feed, sort!(["$k=$v" for (k, v) in m.cpp_options]))
+    feed(realpath(m.cmdstan_home)); feed(cmdstan_version(m.cmdstan_home))
+    local_mk = joinpath(m.cmdstan_home, "make", "local")
+    isfile(local_mk) && feed(read(local_mk, String))
+    bytes2hex(SHA.digest!(ctx))[1:16]
+end
+
+cached_exec_path(m::StanModel) =
+    joinpath(cache_dir(), cache_key(m), basename(m.exec_path))
+
+# --- data checks ---------------------------------------------------------------
+
+"""
+    check_data(m::StanModel, data)
+
+Check `data` (a `Dict`, `NamedTuple` or JSON file path) against the program's
+`data` block before CmdStan runs. Throws an `ArgumentError` listing every
+missing variable, wrong number of dimensions and non-integer value given for an
+`int`. Extra entries are allowed, since CmdStan ignores them.
+"""
+function check_data(m::StanModel, data)
+    inputs = get(model_info(m), "inputs", Dict{String,Any}())
+    isempty(inputs) && return nothing
+    d = data_dict(data)
+    problems = String[]
+    for name in sort!(collect(keys(inputs)))
+        spec = inputs[name]
+        if !haskey(d, name)
+            push!(problems, "`$name` is missing")
+            continue
+        end
+        x = d[name]
+        want = spec["dimensions"]
+        got = value_dims(x)
+        if got !== nothing && got != want
+            push!(problems, "`$name` has $got dimension(s), the program declares $want")
+        elseif spec["type"] == "int" && !all_ints(x)
+            push!(problems, "`$name` is declared int but has non-integer values")
+        end
+    end
+    isempty(problems) || throw(ArgumentError(
+        "data does not match model `$(m.name)`:\n  " * join(problems, "\n  ")))
+    nothing
+end
+
+check_data(m::StanModel, ::Nothing) = check_data(m, Dict{String,Any}())
+
+data_dict(x::AbstractDict) = Dict{String,Any}(string(k) => v for (k, v) in x)
+data_dict(x::NamedTuple) = Dict{String,Any}(string(k) => v for (k, v) in pairs(x))
+data_dict(file::AbstractString) = data_dict(JSON.parsefile(file))
+
+# Dimensions as stanc counts them: array dims plus vector/matrix dims.
+# `nothing` when they can't be known (empty arrays, unknown types).
+value_dims(::Number) = 0
+function value_dims(x::AbstractArray)
+    isempty(x) && return nothing
+    inner = value_dims(first(x))
+    inner === nothing ? nothing : ndims(x) + inner
+end
+value_dims(_) = nothing
+
+all_ints(x::Integer) = !(x isa Bool)
+all_ints(::Real) = false     # CmdStan rejects 1.0 for an int
+all_ints(x::AbstractArray) = all(all_ints, x)
+all_ints(_) = true
 
 function Base.show(io::IO, m::StanModel)
     print(io, "StanModel(\"", m.name, "\", ", isfile(m.exec_path) ? "compiled" : "not compiled", ")")

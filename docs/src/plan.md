@@ -100,16 +100,31 @@ min_cmdstan_version(::NewMethod)  = v"2.xx"       # optional
 * Tests: argument generation for every method, plus an end-to-end run of all
   8 methods on one compiled bernoulli model (skipped without CmdStan).
 
-### Phase 1: model and compilation
-* Compiler options: `stanc_options`, `cpp_options` (`STAN_THREADS`,
-  `STAN_OPENCL`), include paths, `--O1`.
-* Executable caching keyed on a source hash and CmdStan version, so the same
-  program is not rebuilt in a new `tmpdir`.
-* `StanModel` from a `.stan` file path as well as from a string.
-* Checks via `stanc --info` (parameter names and types, data variables), with
-  early errors for missing or misshapen data.
-* `min_cmdstan_version` check in `stan()`, giving a clear error on older CmdStan.
-* BridgeStan path (the v10 `bridge_path` field), probably as an extension.
+### Phase 1: model and compilation ✅ (done)
+* Compiler options on `StanModel`: `stanc_options` (e.g. `--O1`),
+  `cpp_options` (make variables such as `STAN_THREADS`, `STAN_OPENCL`) and
+  `include_paths`. `STANCFLAGS` goes through the environment, so the
+  `STANCFLAGS+=` in CmdStan's `make/local` still applies.
+* Executable cache in a Scratch.jl space. Its key covers the source, included
+  files, stanc/make options, the CmdStan path and version, and `make/local`.
+  The same program in a new `tmpdir` is copied, not rebuilt. `clear_cache()`
+  empties it.
+* `StanModel("path/model.stan")`: the name comes from the file and its folder
+  is added to `include_paths`.
+* `stanc --info` runs before the C++ build: syntax errors come back fast as
+  `StanModelError`, and `model_info(m)` gives data/parameter names, types and
+  dimensions.
+* `check_data(m, data)`, called by `stan()` unless `check_data = false`,
+  reports missing variables, wrong dimensions and non-integer `int` values.
+* `stan()` checks `min_cmdstan_version` per method (laplace 2.32, log_prob
+  2.31, pathfinder 2.33, others 2.28).
+* **Moved to phase 6:** BridgeStan path (the v10 `bridge_path` field), as an
+  extension alongside in-process `log_prob`.
+
+Not done, possible later: an executable built earlier in the *same* `tmpdir`
+is reused by mtime only, so changing `stanc_options` on an existing model
+needs `compile!(m; force = true)`. The data check does not look at sizes
+(`N` vs `length(y)`) or bounds: CmdStan reports those.
 
 ### Phase 2: running
 * **Unique output names per run.** In phase 0, a second `stan` call with the
@@ -167,7 +182,8 @@ min_cmdstan_version(::NewMethod)  = v"2.xx"       # optional
   JSON) so new CmdStan arguments are picked up automatically.
 * Standalone tools: `stansummary`, `print`, `diagnose` binaries.
 * Server-mode / in-process runs through BridgeStan, for `log_prob` and
-  gradients without the process cost.
+  gradients without the process cost (moved here from phase 1, including the
+  v10 `bridge_path`).
 
 ## 5. Open decisions
 

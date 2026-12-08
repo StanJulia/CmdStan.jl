@@ -21,10 +21,19 @@ lap = stan(m, Laplace(mode = opt.output_files[1], draws = 1000); data)
 pf  = stan(m, Pathfinder(num_paths = 4); data)
 
 cmdline(m, Sample(delta = 0.95))   # inspect the command without running it
+
+m2 = StanModel("models/eight_schools.stan";       # from a file; its folder is
+               stanc_options = ["--O1"],          # an #include path
+               cpp_options = Dict("STAN_THREADS" => true))
+model_info(m2)["inputs"]                          # data names, types, dimensions
 ```
+
+Compiled executables are cached, so the same program is not rebuilt in a new
+session (`clear_cache()` empties the cache). `stan` checks `data` against the
+program's `data` block before CmdStan starts.
 
 Requires CmdStan, found from `ENV["CMDSTAN"]`/`ENV["JULIA_CMDSTAN_HOME"]` or set
 with `set_cmdstan_home!`.
 
-Status: **phase 0 skeleton**. Runs all methods and returns file paths, but
-does not yet read results into Julia tables. See [docs/src/plan.md](docs/src/plan.md); method help is in [docs/src/methods](docs/src/methods).
+Status: **phase 1** (model and compilation) done. Runs all methods and
+returns file paths, but does not yet read results into Julia tables. See [docs/src/plan.md](docs/src/plan.md); method help is in [docs/src/methods](docs/src/methods).

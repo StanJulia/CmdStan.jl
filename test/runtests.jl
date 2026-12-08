@@ -45,6 +45,41 @@ end
     @test_throws ArgumentError cmdline(m, Optimize(); num_chains = 4)
 end
 
+@testset "model options and data checks (no CmdStan needed)" begin
+    m = StanModel("dummy", "parameters { real x; } model { x ~ normal(0, 1); }";
+                  compile = false, stanc_options = ["--O1"],
+                  cpp_options = Dict(:STAN_THREADS => true), include_paths = ["inc"])
+    @test m.cpp_options == Dict("STAN_THREADS" => "true")
+    @test S.stanc_flags(m) == ["--O1", "--include-paths=" * abspath("inc")]
+    @test_throws ArgumentError StanModel("empty", "  ")
+    @test_throws ArgumentError StanModel("not_a_stan_file.txt")
+    @test_throws ArgumentError StanModel("/no/such/file.stan")
+
+    @test S.value_dims(3) == 0
+    @test S.value_dims([1, 2]) == 1
+    @test S.value_dims(zeros(2, 3)) == 2
+    @test S.value_dims([[1.0, 2.0], [3.0, 4.0]]) == 2
+    @test S.value_dims(Int[]) === nothing
+    @test S.all_ints([1, 2]) && !S.all_ints([1.0, 2.0]) && !S.all_ints(true)
+
+    # Fake `stanc --info` so the check runs without CmdStan.
+    m.info = Dict{String,Any}("inputs" => Dict{String,Any}(
+        "N" => Dict("type" => "int", "dimensions" => 0),
+        "y" => Dict("type" => "int", "dimensions" => 1),
+        "X" => Dict("type" => "real", "dimensions" => 2)))
+    @test check_data(m, (N = 2, y = [0, 1], X = zeros(2, 2), extra = "ok")) === nothing
+    @test check_data(m, Dict("N" => 0, "y" => Int[], "X" => [[1.0, 2.0]])) === nothing
+    err = try check_data(m, (N = 2.0, y = [[0], [1]])); "" catch e; sprint(showerror, e) end
+    @test occursin("`X` is missing", err)
+    @test occursin("`N` is declared int", err)
+    @test occursin("`y` has 2 dimension(s), the program declares 1", err)
+    @test_throws ArgumentError check_data(m, nothing)
+
+    @test S.min_cmdstan_version(Laplace(mode = "opt.csv")) == v"2.32.0"
+    @test S.min_cmdstan_version(Pathfinder()) == v"2.33.0"
+    @test S.min_cmdstan_version(Sample()) == v"2.28.0"
+end
+
 home = try cmdstan_home() catch; "" end
 if isempty(home) || !isdir(home)
     @info "CmdStan not found: skipping end-to-end tests"
@@ -75,6 +110,50 @@ else
     params = joinpath(m.tmpdir, "theta.json")
     write(params, "{\"theta\": 0.3}")
     @test success(stan(m, LogProb(constrained_params = params); data))
+
+    # Data checked before CmdStan runs
+    @test model_info(m)["parameters"]["theta"]["dimensions"] == 0
+    @test_throws ArgumentError stan(m, Sample(); data = (N = 10,))
+    @test_throws ArgumentError stan(m, Sample(); data = (N = 2, y = [0.0, 1.0]))
+end
+
+@testset "compilation: files, includes, cache, errors" begin
+    # A program that has never been built, so the first build is a cache miss.
+    tag = string(rand(UInt64); base = 16)
+    dir = mktempdir()
+    write(joinpath(dir, "prior.stanfunctions"),
+          "real my_prior_lpdf(real x) { return normal_lpdf(x | 0, 1); }\n")
+    file = joinpath(dir, "inc_model.stan")
+    write(file, """
+    // $tag
+    functions { #include prior.stanfunctions }
+    parameters { real mu; }
+    model { mu ~ my_prior(); }
+    """)
+
+    m1 = StanModel(file)
+    @test m1.name == "inc_model" && isfile(m1.exec_path)
+    @test dirname(file) in m1.include_paths
+    @test any(endswith("prior.stanfunctions"), model_info(m1)["included_files"])
+    @test isfile(S.cached_exec_path(m1))
+    @test success(stan(m1, Sample(num_samples = 50); seed = 1))
+
+    # Same program in a new tmpdir: copied from the cache, no C++ build.
+    t = @elapsed m2 = StanModel(file)
+    @test m2.tmpdir != m1.tmpdir && isfile(m2.exec_path)
+    @test t < 5
+
+    # Changing an included file changes the cache key.
+    k1 = S.cache_key(m1)
+    write(joinpath(dir, "prior.stanfunctions"),
+          "real my_prior_lpdf(real x) { return normal_lpdf(x | 0, 2); }\n")
+    @test S.cache_key(m1) != k1
+    m1.stanc_options = ["--O0"]
+    @test S.cache_key(m1) != k1
+
+    # stanc errors are reported without starting the C++ build.
+    err = try StanModel("bad", "parameters { real x } model { }"); "" catch e; e end
+    @test err isa StanModelError && occursin("Syntax error", err.message)
 end
 end
 
