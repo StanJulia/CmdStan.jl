@@ -41,8 +41,8 @@ pf = stan(m, Pathfinder(); data, seed = 1)
 * then every parameter, transformed parameter and generated quantity
 
 `Pathfinder` does not use `num_chains`. Use `num_paths` instead. Set `num_threads`
-to run paths in parallel. The model may need to be compiled with
-`STAN_THREADS` for this: `StanModel(…; cpp_options = Dict("STAN_THREADS" => true))`.
+to run paths in parallel (models are built with `STAN_THREADS` unless
+`cpp_options` turns it off).
 
 ## Examples
 

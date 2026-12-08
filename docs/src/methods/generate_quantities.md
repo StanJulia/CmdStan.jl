@@ -23,7 +23,7 @@ stan_variable(gq, :y_rep)  # read back joined with the fitted draws
 |---|---|---|
 | `fitted_params` | (required) | A result with draws (`Sample`, `Pathfinder`, `Laplace`, `Variational`), a `Vector` of CSV paths, or a CSV path / comma-separated paths |
 
-For several chains, pass `num_chains` to `stan` and either:
+For several chains, `stan` sets `num_chains` from the files given, either:
 
 * a comma-separated list of files, one per chain (as above), or
 * one path, to which CmdStan appends `_1`, `_2`, …

@@ -50,7 +50,7 @@ export
     # CmdStan installation
     cmdstan_home, set_cmdstan_home!, cmdstan_version,
     # Model
-    StanModel, compile!, StanModelError, model_info, check_data, clear_cache,
+    StanModel, compile!, StanModelError, model_info, build_info, check_data, clear_cache,
     # Methods
     StanMethod, Sample, Optimize, Variational, Pathfinder, Laplace,
     GenerateQuantities, LogProb, Diagnose,

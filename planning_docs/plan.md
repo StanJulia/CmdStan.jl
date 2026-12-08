@@ -19,7 +19,7 @@ StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
 | 5 migration and release | **in progress**: compatibility package started, examples ported, v10 input cases in tests | |
 | 6 later / optional | open | |
 
-226 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
+239 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
 skipped when CmdStan is not found. Known issues are collected in section 7.
 
 ---
@@ -164,8 +164,11 @@ needs `compile!(m; force = true)`. The data check does not look at sizes
   number for `<model>_<method>` in `tmpdir` (under a lock, so concurrent async
   runs never collide). Files are `<model>_<method>_run<k>[_<chain>].csv`.
   `StanResult.run_id` records it.
-* **Chain strategy** `chains = :cmdstan` (default: one process, CmdStan's
-  `num_chains`) or `:processes` (one process per chain, run at once, with
+* **Chain strategy:** `Sample` runs 4 chains by default, in parallel.
+  `chains = :cmdstan` (one process, CmdStan's `num_chains`, with
+  `num_threads = num_chains` unless given; the default for executables built
+  with `STAN_THREADS`, which is on unless `cpp_options` turns it off) or
+  `:processes` (the default without `STAN_THREADS`; one process per chain, run at once, with
   `id = i` and a shared `seed`, each with its own output, diagnostic,
   profile and log file). Data is written once and shared.
 * **Per-chain inits:** `init = [nt1, nt2, …]` writes `<base>_init_<i>.json`.
@@ -328,7 +331,7 @@ Settled:
 
 | Topic | Decision |
 |---|---|
-| Default chain strategy | CmdStan `num_chains` (`chains = :cmdstan`); `:processes` available |
+| Default chains | 4 for `Sample` (as v10, CmdStanPy, cmdstanr), in parallel: `:cmdstan` with `num_threads = num_chains`, or `:processes` for an executable without `STAN_THREADS`. Models build with `STAN_THREADS` unless `cpp_options` says `false`, which now leaves the make variable undefined (CmdStan tests `ifdef`, so `STAN_THREADS=false` used to turn threads on) |
 | Result format | `StanResult` + readers + Tables.jl interface; formats via NamedTuples (core) and extensions |
 | `adapt_*` naming | flat (`adapt_engaged`, `delta`, …) |
 | StanIO | merged into CmdstanJ (logic rewritten, phase 3) |
@@ -345,7 +348,6 @@ Open:
 | Topic | Options | Leaning |
 |---|---|---|
 | Final name | CmdstanJ vs. releasing as Stan.jl 11.0 | Stan.jl 11.0 (phase 5) |
-| Default `num_chains` | 1 (CmdStan, current) vs. 4 (v10) | 4, the v10 default users expect |
 | Default `num_samples` | CmdStan's 1000/chain | keep CmdStan's |
 | Minimum CmdStan | 2.40 (plan) vs. per-method gates (code: 2.28, laplace 2.32, log_prob 2.31, pathfinder 2.33) | decide before release; only 2.40 is tested |
 | NamedTuple layout | draws first (current) vs. v10's dims first | draws first; the compat layer converts |
@@ -384,5 +386,3 @@ Open:
   error says so.
 * Method help pages in `docs/src/methods` still have v10 comparison tables
   to finish in phase 5 (migration guide).
-* The default `num_chains = 1` showed in every ported example: most now pass
-  `num_chains = 4` to match v10 (see the open decision in section 5).

@@ -27,8 +27,11 @@ Keyword arguments:
 * `compile = true`: compile now. Otherwise [`stan`](@ref) compiles on first use.
 * `stanc_options = String[]`: extra stanc3 flags, e.g. `["--O1"]`.
   They are added to the `STANCFLAGS` already set in CmdStan's `make/local`.
-* `cpp_options = Dict()`: make variables, e.g.
-  `Dict("STAN_THREADS" => true, "STAN_OPENCL" => true)`.
+* `cpp_options = Dict()`: make variables, e.g. `Dict("STAN_OPENCL" => true)`.
+  `STAN_THREADS` is on unless given: models are built with threads, so
+  chains can run in parallel in one CmdStan process.
+  `"STAN_THREADS" => false` builds without them, even when CmdStan's
+  `make/local` turns them on (`false` leaves a make variable undefined).
 * `include_paths = String[]`: directories searched by `#include`.
 * `cache = true`: reuse an executable built earlier from the same program,
   options and CmdStan installation (see [`clear_cache`](@ref)).
@@ -44,6 +47,7 @@ mutable struct StanModel
     include_paths::Vector{String}
     cache::Bool
     info::Union{Nothing,Dict{String,Any}}
+    build::Union{Nothing,Dict{String,String}}   # `<exec> info`, read on demand
 end
 
 function StanModel(name::AbstractString, source::AbstractString;
@@ -58,8 +62,10 @@ function StanModel(name::AbstractString, source::AbstractString;
     base = joinpath(tmpdir, name)
     exec_path = Sys.iswindows() ? base * ".exe" : base
     cpp = Dict{String,String}(string(k) => cpp_value(v) for (k, v) in cpp_options)
+    haskey(cpp, "STAN_THREADS") || (cpp["STAN_THREADS"] = "true")
     m = StanModel(name, strip(source), tmpdir, exec_path, "",
-        collect(String, stanc_options), cpp, map(abspath, include_paths), cache, nothing)
+        collect(String, stanc_options), cpp, map(abspath, include_paths), cache,
+        nothing, nothing)
     compile && compile!(m)
     m
 end
@@ -73,7 +79,8 @@ function StanModel(file::AbstractString; include_paths = String[], kwargs...)
         include_paths = [dirname(abspath(file)); include_paths], kwargs...)
 end
 
-cpp_value(v::Bool) = v ? "true" : "false"
+# CmdStan's makefiles test `ifdef`: `X=false` would turn X on, `X=` turns it off.
+cpp_value(v::Bool) = v ? "true" : ""
 cpp_value(v) = string(v)
 
 stan_file(m::StanModel) = joinpath(m.tmpdir, m.name * ".stan")
@@ -99,6 +106,7 @@ makefile. Skips the build when the executable is up to date or, with
 function compile!(m::StanModel; force::Bool = false)
     home = cmdstan_home()
     m.cmdstan_home = home
+    m.build = nothing
     file = stan_file(m)
     if !isfile(file) || read(file, String) != m.source
         write(file, m.source)
@@ -128,6 +136,31 @@ function compile!(m::StanModel; force::Bool = false)
     end
     m
 end
+
+"""
+    build_info(m::StanModel) -> Dict{String,String}
+
+How the executable was built, from `<exec> info`: Stan version and the
+`STAN_THREADS`, `STAN_MPI`, `STAN_OPENCL` and `STAN_NO_RANGE_CHECKS` flags.
+"""
+function build_info(m::StanModel)
+    m.build === nothing || return m.build
+    isfile(m.exec_path) || compile!(m)
+    d = Dict{String,String}()
+    for line in eachline(`$(m.exec_path) info`)
+        k, eq, v = partition_eq(line)
+        eq && (d[k] = v)
+    end
+    m.build = d
+end
+
+function partition_eq(line)
+    i = findfirst('=', line)
+    i === nothing ? ("", false, "") : (strip(line[1:i-1]), true, strip(line[i+1:end]))
+end
+
+"Whether the executable was built with `STAN_THREADS`."
+threaded(m::StanModel) = get(build_info(m), "STAN_THREADS", "false") == "true"
 
 """
     stanc_info(m::StanModel) -> Dict

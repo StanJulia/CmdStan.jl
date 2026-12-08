@@ -444,6 +444,34 @@ end
     @test err === nothing || (err isa StanRunError && occursin("Hint", sprint(showerror, err)))
 end
 
+@testset "default chains: 4, in parallel" begin
+    src = "parameters { real y; } model { y ~ std_normal(); }"
+    m = StanModel("chains_default", src)
+    @test build_info(m)["STAN_THREADS"] == "true" && S.threaded(m)
+    r = stan(m)
+    @test length(r.output_files) == 4 && r.chains == :cmdstan
+    @test occursin("num_threads=4", string(r.cmds[1]))
+    @test occursin("num_chains=4", string(r.cmds[1]))
+    # Explicit settings win
+    r = stan(m; num_chains = 2, num_threads = 1)
+    @test length(r.output_files) == 2 && occursin("num_threads=1", string(r.cmds[1]))
+    @test !occursin("num_threads", string(stan(m; num_chains = 1).cmds[1]))
+    @test length(stan(m; chains = :processes).cmds) == 4
+    # Methods without chains run once
+    @test length(stan(m, Optimize()).output_files) == 1
+
+    # Without STAN_THREADS (false must not turn it on via `ifdef`)
+    u = StanModel("chains_unthreaded", src; cpp_options = Dict("STAN_THREADS" => false))
+    @test u.cpp_options["STAN_THREADS"] == "" && !S.threaded(u)
+    r = stan(u)
+    @test r.chains == :processes && length(r.cmds) == 4      # still in parallel
+    r = stan(u; chains = :cmdstan)                           # asked for: one after another
+    @test r.chains == :cmdstan && length(r.output_files) == 4
+    @test !occursin("num_threads", string(r.cmds[1]))
+    err = try stan(u; num_threads = 4); nothing catch e; e end
+    @test err isa ArgumentError && occursin("STAN_THREADS", sprint(showerror, err))
+end
+
 @testset "sampler_diagnostics agrees with bin/diagnose" begin
     funnel = StanModel("funnel", """
     parameters { real y; vector[9] x; }

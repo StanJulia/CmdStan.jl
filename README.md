@@ -15,7 +15,7 @@ model { theta ~ beta(1, 1); y ~ bernoulli(theta); }
 data = (N = 10, y = [0, 1, 0, 0, 0, 0, 0, 0, 0, 1])
 
 m   = StanModel("bernoulli", src)                       # compile once
-fit = stan(m, Sample(num_samples = 500); data, num_chains = 4)
+fit = stan(m, Sample(num_samples = 500); data)        # 4 chains, in parallel
 opt = stan(m, Optimize(jacobian = true); data)
 lap = stan(m, Laplace(mode = opt, draws = 1000); data)
 pf  = stan(m, Pathfinder(num_paths = 4); data)
@@ -24,7 +24,7 @@ cmdline(m, Sample(delta = 0.95))   # inspect the command without running it
 
 m2 = StanModel("models/eight_schools.stan";       # from a file; its folder is
                stanc_options = ["--O1"],          # an #include path
-               cpp_options = Dict("STAN_THREADS" => true))
+               cpp_options = Dict("STAN_OPENCL" => true))
 model_info(m2)["inputs"]                          # data names, types, dimensions
 ```
 
@@ -35,8 +35,10 @@ program's `data` block before CmdStan starts.
 Requires CmdStan, found from `ENV["CMDSTAN"]`/`ENV["JULIA_CMDSTAN_HOME"]` or set
 with `set_cmdstan_home!`.
 
-Runs can use one CmdStan process (`chains = :cmdstan`, the default) or one
-process per chain (`chains = :processes`), take per-chain inits
+`Sample` runs 4 chains by default, in parallel: in one CmdStan process with
+`num_threads = num_chains` (models are built with `STAN_THREADS`), or one
+process per chain (`chains = :processes`, also the fallback for a model built
+without threads). Runs take per-chain inits
 (`init = [nt1, nt2, …]`), and run in the background (`async = true`, then
 `fetch` or `kill`). A failed run throws a `StanRunError` that shows CmdStan's
 output.

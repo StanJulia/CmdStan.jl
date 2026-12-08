@@ -1,7 +1,7 @@
 """
     stan(model::StanModel, method::StanMethod = Sample();
          data = nothing, init = nothing, seed = nothing,
-         num_chains = 1, chains = :cmdstan, num_threads = nothing,
+         num_chains = nothing, chains = nothing, num_threads = nothing,
          output = OutputSettings(), show_logging = false,
          check_data = true, async = false, throw_on_error = true) -> StanResult
 
@@ -18,13 +18,21 @@ Run any CmdStan method on a compiled model.
   result: each chain starts at a different random draw of a `Pathfinder`,
   `Laplace`, `Variational` or `Sample` result (reproducible with `seed`),
   or at the optimum of an `Optimize` result.
-* `chains`: how `num_chains` chains run, for methods that have chains
-  (`Sample`, `GenerateQuantities`).
-  * `:cmdstan` (default): one CmdStan process using its own `num_chains`,
-    with `num_threads` C++ threads.
+* `num_chains`: for methods that have chains, 4 by default for `Sample` (as
+  in v10, CmdStanPy and cmdstanr); `GenerateQuantities` takes the number from
+  its `fitted_params`. Other methods run one "chain".
+* `chains`: how the chains run. By default they run in parallel: in one
+  CmdStan process with `num_threads = num_chains` when the executable was
+  built with `STAN_THREADS` (the default, see [`StanModel`](@ref)), otherwise
+  as one process per chain.
+  * `:cmdstan`: one CmdStan process using its own `num_chains`, with
+    `num_threads` C++ threads (default `num_chains`, or 1 without
+    `STAN_THREADS`, when the chains run one after another).
   * `:processes`: one CmdStan process per chain, all at once, as in v10. Each
     process has its own log file. `seed` is shared and the chain `id` differs,
     so the chains get different random streams.
+* `num_threads`: C++ threads per CmdStan process, also used by `reduce_sum`
+  and `map_rect`. More than 1 needs an executable built with `STAN_THREADS`.
 * `show_logging`: also print CmdStan's output in the terminal. With
   `:processes`, each line starts with its chain number.
 * `async = true`: start the run and return a [`StanRun`](@ref) at once.
@@ -43,16 +51,20 @@ the one installed gives an error before anything runs.
 """
 function stan(model::StanModel, method::StanMethod = Sample();
         data = nothing, init = nothing, seed = nothing,
-        num_chains::Int = 1, chains::Symbol = :cmdstan, num_threads = nothing,
+        num_chains::Union{Nothing,Int} = nothing, chains::Union{Nothing,Symbol} = nothing,
+        num_threads::Union{Nothing,Int} = nothing,
         output::OutputSettings = OutputSettings(),
         show_logging::Bool = false,
         check_data::Bool = true,
         async::Bool = false,
         throw_on_error::Bool = true)
 
-    chains in (:cmdstan, :processes) ||
+    chains in (nothing, :cmdstan, :processes) ||
         throw(ArgumentError("chains must be :cmdstan or :processes, got :$chains"))
-    num_chains >= 1 || throw(ArgumentError("num_chains must be ≥ 1, got $num_chains"))
+    num_chains === nothing || num_chains >= 1 ||
+        throw(ArgumentError("num_chains must be ≥ 1, got $num_chains"))
+    num_threads === nothing || num_threads >= 1 ||
+        throw(ArgumentError("num_threads must be ≥ 1, got $num_threads"))
     reject_per_chain_data(data)
     isfile(model.exec_path) && model.info !== nothing || compile!(model)
     check_cmdstan_version(model, method)
@@ -62,11 +74,12 @@ function stan(model::StanModel, method::StanMethod = Sample();
     method = prepare_method(method, model, base)
     implied = implied_chains(method)
     if implied !== nothing
-        num_chains in (1, implied) || throw(ArgumentError(
+        num_chains in (nothing, implied) || throw(ArgumentError(
             "num_chains = $num_chains, but the inputs of method=$(method_name(method)) have $implied chain(s)"))
         num_chains = implied
     end
-    nchains = supports_chains(method) ? num_chains : 1
+    nchains = !supports_chains(method) ? 1 : something(num_chains, DEFAULT_NUM_CHAINS)
+    chains, num_threads = parallel_settings(model, nchains, chains, num_threads)
     procs_mode = chains === :processes && nchains > 1
 
     data_file = write_input(data, base * "_data.json")
@@ -218,6 +231,27 @@ function start_logged!(job::StanRun, cmd::Cmd, log_file, show::Bool, prefix)
 end
 
 returncode(p::Base.Process) = p.termsignal != 0 ? -Int(p.termsignal) : Int(p.exitcode)
+
+"Chains `Sample` runs when `num_chains` is not given."
+const DEFAULT_NUM_CHAINS = 4
+
+# Run chains in parallel unless told otherwise: CmdStan's threads when the
+# executable has them, else one process per chain. Returns (chains, num_threads).
+function parallel_settings(model::StanModel, nchains, chains, num_threads)
+    threads = threaded(model)
+    if !threads && num_threads !== nothing && num_threads > 1
+        throw(ArgumentError("num_threads = $num_threads, but model `$(model.name)` was built " *
+            "without STAN_THREADS. Rebuild it with cpp_options = Dict(\"STAN_THREADS\" => true), " *
+            "or use chains = :processes to run chains in parallel."))
+    end
+    if chains === nothing
+        chains = nchains > 1 && !threads ? :processes : :cmdstan
+    end
+    if chains === :cmdstan && num_threads === nothing && nchains > 1 && threads
+        num_threads = nchains
+    end
+    chains, num_threads
+end
 
 # v10 took `data = [d1, d2, …]`, one data set per chain. CmdstanJ does not:
 # the chains would sample different posteriors yet be summarized as one.

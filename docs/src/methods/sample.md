@@ -57,8 +57,9 @@ These are the same for every method:
 | `data` | `NamedTuple`/`Dict` (written to JSON) or a path to a JSON file |
 | `init` | Same forms as `data`, or a number: the radius for random uniform inits |
 | `seed` | Random seed |
-| `num_chains` | Chains, run by CmdStan in one process (default 1) |
-| `num_threads` | C++ threads. Needs a model compiled with `STAN_THREADS` (`cpp_options`) |
+| `num_chains` | Chains (default 4), run in parallel |
+| `chains` | `:cmdstan` (one CmdStan process, the default when the model has `STAN_THREADS`) or `:processes` (one per chain, the default otherwise) |
+| `num_threads` | C++ threads per process (default `num_chains` with `:cmdstan`). More than 1 needs `STAN_THREADS`, which models have unless `cpp_options` turns it off |
 | `output` | `OutputSettings(refresh=…, sig_figs=…, save_cmdstan_config=…, diagnostic_file=true)` |
 | `show_logging` | Echo CmdStan's console output while running |
 
@@ -88,5 +89,5 @@ cmdline(m, Sample(delta = 0.95); num_chains = 4)
 | `stan_sample(sm; data, num_warmups = 500)` | `stan(m, Sample(num_warmup = 500); data)` |
 | `engaged = false` | `adapt_engaged = false` |
 | Settings stay on the model between calls | Each call states its own settings |
-| `use_cpp_chains`, `num_julia_chains`, … | `num_chains`, with `chains = :cmdstan` (default) or `:processes` |
+| `use_cpp_chains`, `num_julia_chains`, … | `num_chains` (default 4, as in v10), with `chains = :cmdstan` or `:processes` |
 | `read_samples(sm, :dataframe)` | `DataFrame(fit)` (with DataFrames loaded); see [Reading results](../results.md) |

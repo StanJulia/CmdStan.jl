@@ -33,14 +33,14 @@
         r = stan(bern; data = datafile, init = initfile, num_chains = 4)
         @test theta_mean(r) ≈ 0.33 rtol = 0.2
         @test r.data_file == datafile
-        @test first_theta(stan(bern, still; data = datafile, init = initfile)) ≈ [0.6] atol = 1e-4
+        @test first_theta(stan(bern, still; data = datafile, init = initfile)) ≈ fill(0.6, 4) atol = 1e-4
         @test_throws Exception stan(bern; data = joinpath(dir, "missing.json"))
     end
 
     @testset "inits: Dict, Vector of Dicts (InitThetaDict, InitThetaDictArray)" begin
         data = (N = 10, y = y)
         r = stan(bern, still; data, init = Dict("theta" => 0.6))
-        @test first_theta(r) ≈ [0.6] atol = 1e-4
+        @test first_theta(r) ≈ fill(0.6, 4) atol = 1e-4       # every chain
         inits = [Dict("theta" => 0.6), Dict("theta" => 0.4), Dict("theta" => 0.2), Dict("theta" => 0.1)]
         r = stan(bern, still; data, init = inits, num_chains = 4)
         @test first_theta(r) ≈ [0.6, 0.4, 0.2, 0.1] atol = 1e-4
