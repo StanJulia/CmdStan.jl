@@ -256,7 +256,7 @@ Notes from phase 2:
   * **Dropped** (decided): AxisKeys and MonteCarloMeasurements.
 * `metadata` was renamed `stan_metadata`: DataFrames exports `metadata`
   (DataAPI), so the two clashed.
-* **Not done:** deleting the copies in StanSample (v10 is frozen per phase 5,
+* **Not done:** deleting the copies in StanSample (v10 is left as it is,
   so they stay). A pure-Julia ESS/R̂ (later).
 
 ### Phase 4: method chaining ✅ (done)
@@ -359,8 +359,9 @@ Notes from phase 2:
   manual review: AutoMerge's name-similarity check will likely flag it against
   the old, deprecated CmdStan.jl, so the registration PR should say how the two
   relate (same organization; CmdstanJ replaces Stan.jl v10, not CmdStan.jl).
-* Freeze Stan.jl v10 and its sub-packages (StanSample, StanOptimize, …):
-  bug fixes only, and their READMEs point to CmdstanJ.
+* **Skipped for now** (2026-12-09): freeze Stan.jl v10 and its sub-packages
+  (StanSample, StanOptimize, …): bug fixes only, and their READMEs point to
+  CmdstanJ. Those repos are not changed in this phase.
 
 ### Phase 6: later / optional
 * Generate method structs from `<model> help-all` (or CmdStan's argument
