@@ -19,7 +19,7 @@ StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
 | 5 migration and release | **in progress**: compatibility layer done (groups 1–7), examples ported, v10 input cases in tests; CI (Linux, macOS) and docs site done; open: Windows, registration | |
 | 6 later / optional | open | |
 
-429 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
+436 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
 skipped when CmdStan is not found. Known issues are collected in section 7.
 
 ---
@@ -382,14 +382,14 @@ Notes from phase 2:
   `help-all` is wrong for 7 arguments in 2.40 (`num_samples`, `num_warmup`,
   `init_buffer`, `term_buffer`, `window` and Laplace's `draws` accept 0;
   `delta` rejects 1): `VALID_OVERRIDES` holds CmdStan's actual rules.
-* Standalone tools: `stansummary`, `print`, `diagnose` binaries. Already used
+* ✅ Standalone tools: `stansummary`, `print`, `diagnose` binaries. Already used
   on results: `stan_summary(fit)` runs `bin/stansummary`,
   `sampler_diagnostics(fit)` runs `bin/diagnose`; `bin/print` is the old,
   deprecated name of `stansummary`. ✅ (2026-12-09) `stan_summary(files)` and
   `stan_summary(file)` run `stansummary` on CSV files that are not a
   `StanResult` of this session (CmdStanPy or cmdstanr runs, files on disk),
-  with the same complex-column workaround. Open: `sampler_diagnostics(files)`
-  (`bin/diagnose` on files).
+  with the same complex-column workaround; `sampler_diagnostics(files)`
+  likewise runs the `bin/diagnose` checks on `sample` CSV files. Item done.
 * **Disabled** (2026-12-09, not wanted): server-mode / in-process runs
   through BridgeStan, for `log_prob` and gradients without the process cost
   (moved here from phase 1, including the v10 `bridge_path`). `LogProb`

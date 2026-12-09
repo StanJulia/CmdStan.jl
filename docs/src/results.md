@@ -145,3 +145,9 @@ dg.low_ess         # variables with fewer than 0.001 effective draws per draw
 keywords (`rhat_max`, `ess_min_ratio`, `ebfmi_min`). E-BFMI is per chain;
 CmdStan computes one value over all chains joined. Only `Sample` results;
 with `algorithm = :fixed_param` only R̂ and ESS are checked.
+
+Like `stan_summary`, it also takes `sample` output CSV files, one per chain:
+
+```julia
+sampler_diagnostics(["fit_1.csv", "fit_2.csv", "fit_3.csv", "fit_4.csv"]; print = true)
+```

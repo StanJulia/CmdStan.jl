@@ -736,6 +736,23 @@ end
     fp = sampler_diagnostics(stan(good, Sample(algorithm = :fixed_param); num_chains = 2))
     @test fp.max_depth === nothing && isempty(fp.divergent) && isempty(fp.ebfmi)
     @test_throws ArgumentError sampler_diagnostics(stan(good, Optimize()))
+
+    # On CSV files copied elsewhere: the same checks as on the result, with
+    # saved warmup left out (the funnel fails several of them).
+    fw = stan(funnel, Sample(save_warmup = true); num_chains = 4, seed = 1)
+    elsewhere = mktempdir()
+    files = [cp(f, joinpath(elsewhere, "chain_$i.csv")) for (i, f) in enumerate(fw.output_files)]
+    @test sampler_diagnostics(files) == sampler_diagnostics(fw)
+    @test sampler_diagnostics(files).num_draws == 4000
+    @test length(sampler_diagnostics(files[1]).divergent) == 1
+    out = mktemp() do path, io
+        redirect_stdout(() -> sampler_diagnostics(files; print = true), io)
+        flush(io); read(path, String)
+    end
+    @test occursin("Processing complete", out)
+    @test_throws ArgumentError sampler_diagnostics(stan(good, Optimize()).output_files)
+    @test_throws ArgumentError sampler_diagnostics(joinpath(elsewhere, "missing.csv"))
+    @test_throws ArgumentError sampler_diagnostics(String[])
 end
 
 include("input_cases.jl")
