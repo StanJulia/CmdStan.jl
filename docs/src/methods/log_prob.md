@@ -20,7 +20,7 @@ Set **exactly one** of the two. Setting neither or both raises an
 
 | Field | CmdStan default | Meaning |
 |---|---|---|
-| `constrained_params` | — | Values on their natural (constrained) scale: a `NamedTuple`/`Dict`, a JSON file, or draws (a result with one output file, or a Stan CSV) giving one row per draw |
+| `constrained_params` | — | Values on their natural (constrained) scale: a `NamedTuple`/`Dict`, a JSON file, or draws: a result (one row per draw of `draws(result)`, all chains, chain 1 first, no saved warmup) or a Stan CSV (CmdStan reads every row, warmup included) |
 | `unconstrained_params` | — | A `Vector` of all unconstrained values in declaration order, or a JSON file `{"params_r": [...]}` |
 | `jacobian` | true | Include the Jacobian of the constraining transforms |
 

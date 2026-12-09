@@ -52,7 +52,7 @@ a run with other generated quantities.
 
 | Field | Accepts |
 |---|---|
-| `constrained_params` | `NamedTuple`/`Dict`; a result with one output file or a Stan CSV (one `lp__` row per draw); a JSON path |
+| `constrained_params` | `NamedTuple`/`Dict`; a result with draws (one `lp__` row per draw of `draws(result)`: all chains, chain 1 first, no warmup); a Stan CSV (every row); a JSON path |
 | `unconstrained_params` | `Vector` of unconstrained values; a JSON path |
 
 ## quap

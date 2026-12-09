@@ -487,7 +487,16 @@ end
     lpu = table(stan(m, LogProb(unconstrained_params = [0.0, 0.1, 0.2]); data))
     @test length(lpu.lp__) == 1
     @test length(table(stan(m, LogProb(constrained_params = pf); data)).lp__) == 1000
-    @test_throws ArgumentError stan(m, LogProb(constrained_params = fit); data)
+    # A multi-chain result: one row per draw, chain 1 first. log_prob's lp
+    # and Sample's lp__ differ only by a constant, so they line up row by row.
+    lpf = table(stan(m, LogProb(constrained_params = fit); data))
+    @test length(lpf.lp__) == 300
+    δ = lpf.lp__ .- vec(draws(fit)[:, 1, :])
+    @test maximum(δ) - minimum(δ) < 1e-3
+    # Saved warmup is left out, as in draws(fit).
+    sw = stan(m, Sample(num_warmup = 30, num_samples = 20, save_warmup = true);
+              data, num_chains = 1, seed = 1)
+    @test length(table(stan(m, LogProb(constrained_params = sw); data)).lp__) == 20
 
     # quap
     hsrc = """

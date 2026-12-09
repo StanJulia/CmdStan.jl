@@ -5,8 +5,10 @@ CmdStan `method=log_prob`: log density (up to a constant) and gradient at the
 given parameter values. Set exactly one of:
 
 * `constrained_params`: a `NamedTuple`/`Dict` of values (`(theta = 0.3,)`),
-  a result with draws (one lp/gradient row per draw of its single output
-  file), or a path to a JSON file or Stan CSV
+  a result with draws (one lp/gradient row per draw, all chains, chain 1
+  first; saved warmup and Variational's mean row are left out, as in
+  `draws(result)`), or a path to a JSON file or Stan CSV (CmdStan reads
+  every row of a CSV, warmup included)
 * `unconstrained_params`: a `Vector` of unconstrained values, or a JSON file
   holding `{"params_r": [...]}`
 

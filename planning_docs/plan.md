@@ -19,7 +19,7 @@ StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
 | 5 migration and release | **in progress**: compatibility package started, examples ported, v10 input cases in tests | |
 | 6 later / optional | open | |
 
-267 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
+269 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
 skipped when CmdStan is not found. Known issues are collected in section 7.
 
 ---
@@ -271,7 +271,10 @@ Notes from phase 2:
   Variational, Sample; reproducible with `seed`), or the optimum of an
   Optimize result. Only the `parameters` are written.
 * `LogProb` on a `NamedTuple`/`Dict` (constrained), a `Vector`
-  (unconstrained), or a result with draws (one row per draw).
+  (unconstrained), or a result with draws (one row per draw). A result's
+  parameter draws are written to one plain CSV, all chains, chain 1 first
+  (2026-12-09; before, only a single-file result was accepted, and CmdStan
+  also read its saved warmup rows and Variational's mean row).
 * `quap(m; data, init)` → `QuapResult` (`coef`, `names`, `mode`, `vcov`,
   `converged`, `optimize`, `laplace`) on Optimize (`jacobian = false`, the
   rethinking MAP) + Laplace. No Distributions/MonteCarloMeasurements
