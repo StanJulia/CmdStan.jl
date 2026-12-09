@@ -16,7 +16,7 @@ StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
 | 2 running | ✅ done, Windows untested | `71b0fee` |
 | 3 reading results | ✅ done | `230037d` |
 | 4 method chaining, `quap` | ✅ done | `5cdc988` |
-| 5 migration and release | **in progress**: compatibility layer done (groups 1–7), examples ported, v10 input cases in tests; open: license, CI/Windows, docs site and migration guide, registration | |
+| 5 migration and release | **in progress**: compatibility layer done (groups 1–7), examples ported, v10 input cases in tests; open: CI/Windows, docs site and migration guide, registration | |
 | 6 later / optional | open | |
 
 269 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
@@ -336,8 +336,8 @@ Notes from phase 2:
     `array[2] vector[500]` for `array[500] vector[2]` (it never ran; it was
     not in Stan.jl's test list), and `test_LKJ` left `sigma` unbounded.
   * Still open: a PosteriorDB regression set across all methods.
-* **License:** none of the three repos has a LICENSE file yet. The General
-  registry requires one; Stan.jl and its packages are MIT (StanJulia).
+* **License** ✅ (2026-12-09): MIT, `LICENSE.md` in all three repos, as
+  Stan.jl's (copyright 2018-2026 StanJulia, since code was carried over).
 * Documentation: Documenter site from `docs/src` (method pages, results and
   chaining pages exist), plus a v10 → CmdstanJ migration guide.
 * CI: none of the three repos has GitHub Actions yet. Windows testing (CI on

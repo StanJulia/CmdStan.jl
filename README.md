@@ -66,3 +66,7 @@ Results feed other methods: `Laplace(mode = opt)`,
 + Laplace, replacing StanQuap.jl). See [docs/src/chaining.md](docs/src/chaining.md).
 
 Status: **phase 4** (method chaining) done; phase 5 (migration) in progress. Windows is untested. See [planning_docs/plan.md](planning_docs/plan.md); method help is in [docs/src/methods](docs/src/methods). Worked examples are in the CmdstanJExamples package.
+
+## License
+
+MIT, see [LICENSE.md](LICENSE.md).
