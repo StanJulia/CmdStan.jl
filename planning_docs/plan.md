@@ -16,7 +16,7 @@ StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
 | 2 running | ✅ done, Windows untested | `71b0fee` |
 | 3 reading results | ✅ done | `230037d` |
 | 4 method chaining, `quap` | ✅ done | `5cdc988` |
-| 5 migration and release | **in progress**: compatibility layer done (groups 1–7), examples ported, v10 input cases in tests; open: CI/Windows, docs site and migration guide, registration | |
+| 5 migration and release | **in progress**: compatibility layer done (groups 1–7), examples ported, v10 input cases in tests; CI (Linux, macOS) and docs site done; open: Windows, registration | |
 | 6 later / optional | open | |
 
 269 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
@@ -338,10 +338,23 @@ Notes from phase 2:
   * Still open: a PosteriorDB regression set across all methods.
 * **License** ✅ (2026-12-09): MIT, `LICENSE.md` in all three repos, as
   Stan.jl's (copyright 2018-2026 StanJulia, since code was carried over).
-* Documentation: Documenter site from `docs/src` (method pages, results and
+* **Documentation** ✅ (2026-12-09): Documenter site from `docs/src`
+  (`docs/make.jl`; `checkdocs = :exports`), published by the Documentation
+  workflow to GitHub Pages, https://cmdstanj.github.io/CmdstanJ/. Pages: home
+  with quick start, models and runs, the 8 methods, reading results, method
+  chaining and quap, migrating from Stan.jl v10 (including how to install
+  the unregistered compatibility layer), API reference. Planned as:
+  Documenter site from `docs/src` (method pages, results and
   chaining pages exist), plus a v10 → CmdstanJ migration guide.
-* CI: none of the three repos has GitHub Actions yet. Windows testing (CI on
-  Windows, against CmdStan 2.40 and the latest) is part of it.
+* **CI** ✅ (2026-12-09) for CmdstanJ and CmdstanJExamples: GitHub Actions
+  build CmdStan 2.40.0 from the release tarball (cached) and run the tests
+  on Linux and macOS (CmdstanJ: Julia 1 and 1.10; Examples: Julia 1 and
+  1.11, weekly too, against CmdstanJ's main). It found two real bugs: SHA's
+  compat bound made CmdstanJ uninstallable on Julia 1.10/1.11, and the
+  Examples runner wrote its logs to folders that do not exist on Windows.
+  **Windows is left out for now**: CmdStan builds there (`mingw32-make`),
+  but CmdstanJ's test step ran for over an hour without finishing.
+  Julia minimum stays 1.10, the LTS (decided 2026-12-09).
 * Register **CmdstanJ** in the General registry as a new package. Expect
   manual review: AutoMerge's name-similarity check will likely flag it against
   the old, deprecated CmdStan.jl, so the registration PR should say how the two
