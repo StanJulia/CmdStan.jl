@@ -56,7 +56,10 @@ column_names(r::StanResult) = stan_csvs(r)[1].column_names
 # (warmup and draws) or :only (saved warmup only; used for InferenceData).
 function draw_rows(r::StanResult, c::StanCSV; warmup::Union{Bool,Symbol} = false)
     n = size(c.data, 1)
-    r.method isa Variational && return 2:n      # row 1 is the mean
+    # Row 1 of a Variational CSV is the mean, not a draw; a GenerateQuantities
+    # run on Variational draws has it too (its config is the fitted file's).
+    (r.method isa Variational || get(c.config, "method", nothing) == "variational") &&
+        return 2:n
     nwarm = warmup_rows(r.method, c)
     warmup === :only ? (1:nwarm) : warmup === true ? (1:n) : ((nwarm + 1):n)
 end

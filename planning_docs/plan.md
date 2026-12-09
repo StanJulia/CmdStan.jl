@@ -19,7 +19,7 @@ StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
 | 5 migration and release | **in progress**: compatibility package started, examples ported, v10 input cases in tests | |
 | 6 later / optional | open | |
 
-266 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
+267 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
 skipped when CmdStan is not found. Known issues are collected in section 7.
 
 ---
@@ -160,6 +160,9 @@ implied_chains(::NewMethod)       = nothing       # optional: chains fixed by in
 * **Moved to phase 6:** BridgeStan path (the v10 `bridge_path` field), as an
   extension alongside in-process `log_prob`.
 
+Fixed later: a relative `tmpdir` broke compilation (make runs in CmdStan's
+folder); it is made absolute.
+
 Not done, by choice: the data check does not look at sizes (`N` vs
 `length(y)`) or bounds: CmdStan reports those itself.
 
@@ -233,7 +236,6 @@ Notes from phase 2:
 * **`stan_summary(fit)`** runs `bin/stansummary` and returns a column table
   (`print = true` also shows its report). CmdStan 2.40's `stansummary` hangs
   on complex columns, so they are removed from copies it reads.
-* **Fixed (phase 1):** a relative `tmpdir` broke compilation.
 * **Fixed (2026-12-09):** `stan_summary` split `stansummary`'s CSV on every
   comma, so quoted matrix names (`"M[1,2]"`) were cut and their values
   shifted one column. Fields are now split honoring quotes.
@@ -282,6 +284,9 @@ Notes from phase 2:
   read square matrices transposed (and rejected others). `stan_json` now
   writes arrays by row, complex values as `[re, im]` and tuples as
   `{"1": …, "2": …}`.
+* **Fixed (2026-12-09):** `GenerateQuantities` on Variational draws kept the
+  mean row (row 1 of the fitted file), so it had 1001 rows and did not line
+  up with the Variational result's 1000 draws.
 * **Fixed:** a failed run's `StanRunError` was shown twice (once as the cause
   of a `TaskFailedException`).
 

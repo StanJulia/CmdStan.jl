@@ -462,6 +462,10 @@ end
     gq = stan(m, GenerateQuantities(fitted_params = fit); data, seed = 2)
     @test length(gq.output_files) == 3 && size(draws(gq), 3) == 3
     @test stan_variable(gq, :theta) == stan_variable(fit, :theta)
+    # On Variational draws: the mean row is left out, as for the Variational result.
+    vi = stan(m, Variational(); data, seed = 1)
+    gv = stan(m, GenerateQuantities(fitted_params = vi); data, seed = 2)
+    @test stan_variable(gv, :theta) == stan_variable(vi, :theta)
     gq2 = stan(m, GenerateQuantities(fitted_params = fit.output_files[1:2]); data)
     @test length(gq2.output_files) == 2
     @test_throws ArgumentError stan(m, GenerateQuantities(fitted_params = fit); data, num_chains = 2)
