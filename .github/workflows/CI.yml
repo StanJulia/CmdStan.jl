@@ -32,9 +32,9 @@ jobs:
       - uses: actions/checkout@v4
 
       # CmdStan: built from the release tarball once per OS and version, then cached.
-      - name: Cache CmdStan
+      - name: Restore CmdStan
         id: cache-cmdstan
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ${{ env.CMDSTAN }}
           key: cmdstan-${{ matrix.cmdstan }}-${{ runner.os }}-${{ runner.arch }}-v1
@@ -47,6 +47,13 @@ jobs:
           cd "cmdstan-${{ matrix.cmdstan }}"
           if [ "$RUNNER_OS" = "Windows" ]; then MAKE=mingw32-make; else MAKE=make; fi
           $MAKE -j4 build
+      # Saved right after the build, so a failing test run does not lose it.
+      - name: Save CmdStan
+        if: steps.cache-cmdstan.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.CMDSTAN }}
+          key: ${{ steps.cache-cmdstan.outputs.cache-primary-key }}
 
       - uses: julia-actions/setup-julia@v2
         with:
