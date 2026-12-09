@@ -79,7 +79,7 @@ opt = stan(m, Optimize(jacobian = true); data)
 | `num_chains` | chains for `Sample` (default 4); `GenerateQuantities` takes them from its inputs |
 | `chains` | `:cmdstan` (one CmdStan process with threads, the default when the model has `STAN_THREADS`) or `:processes` (one process per chain) |
 | `num_threads` | C++ threads per process (default `num_chains` with `:cmdstan`); also used by `reduce_sum` and `map_rect` |
-| `output` | `OutputSettings(refresh, sig_figs, save_cmdstan_config, diagnostic_file, profile_file)` |
+| `output` | `OutputSettings(refresh, sig_figs, save_cmdstan_config, diagnostic_file, profile_file)`; `sig_figs` defaults to 18 (full precision), see [`OutputSettings`](@ref) |
 | `show_logging` | also print CmdStan's output |
 | `check_data` | check `data` first (default `true`) |
 | `async` | return a `StanRun` at once (see below) |

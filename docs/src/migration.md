@@ -33,6 +33,7 @@ There are two ways to move:
 | A model type per method (`SampleModel`, `OptimizeModel`, …), each compiled | One `StanModel`, compiled once, for every method |
 | Settings are fields of the model and stay set between calls | Settings are fields of the method value: `Sample(num_warmup = 500)`. Each call says what it uses |
 | Julia restated CmdStan's defaults | Unset fields are not passed: CmdStan's defaults apply |
+| `sig_figs = 6` (StanSample) or CmdStan's default | Output saved with full precision, `sig_figs = 18`, so results read back into later runs pass Stan's constraint checks (the compatibility layer keeps v10's setting) |
 | Some names were Julia's own (`num_warmups`, `engaged`) | CmdStan's names (`num_warmup`, `adapt_engaged`) |
 | `stan_sample(sm; data)` returned a process; results were read from the model | `stan(m, Sample(); data)` returns a `StanResult` with the files and readers |
 | Output files were reused by later runs | Every run has its own files (`…_run<k>…`) |

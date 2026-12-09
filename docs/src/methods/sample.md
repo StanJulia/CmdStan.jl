@@ -64,7 +64,10 @@ These are the same for every method:
 | `show_logging` | Echo CmdStan's console output while running |
 | `check_data`, `async`, `throw_on_error` | See [Models and runs](../model.md#Running:-stan) |
 
-Tip: use `OutputSettings(sig_figs = 18)` to keep the full precision of the draws.
+Draws are saved with full precision (`sig_figs = 18`, CmdStan's default is
+8), so later runs that read them back (`GenerateQuantities`, `LogProb`)
+see the same values and Stan's constraint checks pass. `OutputSettings(sig_figs =
+nothing)` gives CmdStan's default and smaller files.
 
 ## Examples
 
