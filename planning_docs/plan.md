@@ -13,14 +13,15 @@ StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
 |---|---|---|
 | 0 skeleton | ✅ done | `5b16a7b` |
 | 1 model and compilation | ✅ done | `7081064` |
-| 2 running | ✅ done, Windows untested | `71b0fee` |
+| 2 running | ✅ done; Windows not working yet (see phase 5, CI) | `71b0fee` |
 | 3 reading results | ✅ done | `230037d` |
 | 4 method chaining, `quap` | ✅ done | `5cdc988` |
-| 5 migration and release | **in progress**: compatibility layer done (groups 1–7), examples ported, v10 input cases in tests; CI (Linux, macOS) and docs site done; open: Windows, registration | |
-| 6 later / optional | open | |
+| 5 migration and release | **in progress**: compatibility layer done (groups 1–7), examples ported, v10 input cases in tests; CI (Linux, macOS) and docs site done; open: Windows, registration (with a first release tag), PosteriorDB regression set | |
+| 6 later / optional | ✅ `help-all` checks, `stansummary`/`diagnose` on CSV files; BridgeStan disabled | |
 
-436 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
-skipped when CmdStan is not found. Known issues are collected in section 7.
+436 tests pass against CmdStan 2.40.0, on macOS locally and on Linux (Julia 1
+and 1.10) and macOS in CI. The end-to-end tests are skipped when CmdStan is
+not found, except on CI, where that is an error. Known issues are collected in section 7.
 
 ---
 
@@ -193,8 +194,9 @@ Not done, by choice: the data check does not look at sizes (`N` vs
 * **Async:** `stan(...; async = true)` returns a `StanRun`. `fetch` gives the
   result, `kill` cancels every process (`result.cancelled`), and `istaskdone`
   works too.
-* **Not done: Windows.** Path quoting and `mingw32-make` are untested (no
-  Windows machine here).
+* **Not done: Windows.** On GitHub's Windows runner CmdStan builds with
+  `mingw32-make`, but the test step ran for over an hour without finishing
+  (2026-12-09); the cause is not known yet, and Windows is out of CI.
 * **Spaces in paths** (2026-12-09): CmdStan's makefile splits paths at
   spaces. A `tmpdir` or model name with a space is refused with an
   `ArgumentError` (it used to fail as "stanc: too many arguments"). An
@@ -431,30 +433,37 @@ Open:
   compatibility layer is required before release, not optional. v10 layouts
   differ in places (e.g. NamedTuple dimension order).
 * **CmdStan argument drift.** The per-method structs need updating each
-  CmdStan release. Phase 6 code generation, plus a test that compares the
-  struct fields against `help-all`, reduces this.
+  CmdStan release. The `help-all` tests (phase 6) name every argument that
+  was added or removed, every changed rule and every changed default, so a
+  new release shows up as failing tests rather than as wrong runs.
 * **Result-reading correctness** (array/tuple/complex reshaping). StanIO's
   code was rewritten, not reused, so it has less field use. Unit tests cover
   arrays, matrices, complex and (nested, arrayed) tuples. The PosteriorDB
   regression set in phase 5 should widen this.
-* **Untested platforms.** Only macOS with CmdStan 2.40 is tested.
+* **Untested platforms.** CI covers Linux and macOS with CmdStan 2.40;
+  Windows is not working yet.
 
 ## 7. Known issues and follow-ups
 
-* Windows untested: path quoting, `mingw32-make`, `.exe` names (phase 5).
-* CmdStan's makefile cannot build in a `tmpdir` whose path has spaces.
-* In the same `tmpdir`, an existing executable is reused by mtime, so
-  changing `stanc_options` needs `compile!(m; force = true)`.
+* Windows: CmdStan builds on CI, but the tests did not finish in over an
+  hour; left out of CI until the cause is known (phase 5).
 * A cached executable keeps the path of the `.stan` file it was built from,
   so CmdStan's messages can name a file in an older `tmpdir`.
 * CmdStan writes `profile.csv` into the current directory for programs with
   `profile` blocks unless `OutputSettings(profile_file = true)` is set.
 * `stansummary` (CmdStan 2.40) hangs on complex columns; `stan_summary`
   works around it. Worth reporting upstream.
+* `help-all` (CmdStan 2.40) states the wrong valid values for 7 arguments
+  (see phase 6); `VALID_OVERRIDES` holds the real rules. Worth reporting
+  upstream.
 * InferenceObjects 0.4.17 overflows the stack on complex arrays; the
   extension splits them into `_real`/`_imag`.
-* `check_data` checks names, dimensions and int-ness, not sizes or bounds.
+* `check_data` checks names, dimensions and int-ness, not sizes or bounds
+  (by choice: CmdStan reports those).
 * Without `init`, `quap` can stop on a parameter bound (Hessian `NaN`); the
   error says so.
-* Method help pages in `docs/src/methods` still have v10 comparison tables
-  to finish in phase 5 (migration guide).
+
+Fixed and removed from this list (2026-12-09): spaces in `tmpdir` (now an
+error, and include folders with spaces work), an executable kept after its
+options changed (now rebuilt by build key), and the v10 tables in the method
+pages (done, with the migration guide).
