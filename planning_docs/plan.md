@@ -346,7 +346,10 @@ Notes from phase 2:
     gradient errors are small relative to the gradients. The small set (14
     posteriors, 12 with reference draws, ~760 checks) runs weekly in the
     PosteriorDB workflow; `POSTERIORDB_SET=full` takes every posterior with
-    reference draws. No stored expected values. Found no reading errors;
+    reference draws (61 posteriors, ~2,500 checks, 5 minutes on a laptop
+    with built models). Methods that fail because of the model (L-BFGS on
+    unscaled data, ADVI, an ODE's finite differences) are listed with the
+    reason in `SKIP`. No stored expected values. Found no reading errors;
     found three CmdStan behaviours, in section 7.
 * **License** ✅ (2026-12-09): MIT, `LICENSE.md` in all three repos, as
   Stan.jl's (copyright 2018-2026 StanJulia, since code was carried over).
@@ -472,8 +475,10 @@ Open:
   digits, and Stan's constraint checks (simplex sums, unit-vector rows of
   Cholesky correlation factors, tolerance ~1e-8) can then fail: seen with
   CmdStan's own standalone GQ on `dogs_nonhierarchical` and with LogProb on
-  `normal_mixture_k` (PosteriorDB). Saving the fit with
-  `OutputSettings(sig_figs = 18)` avoids it. Not handled by CmdstanJ yet.
+  `normal_mixture_k` (PosteriorDB). ✅ (2026-12-09) `OutputSettings`
+  now defaults to `sig_figs = 18` for every method (CmdStan's default is 8;
+  CSV files grow about 1.5 times); `sig_figs = nothing` restores CmdStan's.
+  The compatibility layer keeps v10's setting.
 * `stansummary` (CmdStan 2.40) gives NaN for every statistic of a column
   with a subnormal draw (below ~2.2e-308), e.g. softmax outputs; CmdstanJ's
   own readers are right. Worth reporting upstream.

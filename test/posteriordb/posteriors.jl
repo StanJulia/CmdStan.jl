@@ -27,11 +27,24 @@ const SMALL = [
     "dogs-dogs_nonhierarchical",                 # cholesky_factor_corr, cov_matrix, corr_matrix
 ]
 
-# Every posterior with reference draws, plus the small set's others.
+# Every posterior with reference draws, plus the small set's others: 61
+# posteriors, about 5 minutes on a laptop once the models are built.
 full_set(pdb) = unique(vcat(
     filter(n -> has_reference(pdb, n), PosteriorDB.posterior_names(pdb)), SMALL))
 
+const ADVI_STOPS = "ADVI stops: 'the number of dropped evaluations has reached its maximum'"
+const LBFGS_FAILS = "L-BFGS: non-finite gradients, line search fails"
+
 const SKIP = Dict{String,Vector{Pair{Symbol,String}}}(
-    "gp_pois_regr-gp_pois_regr" => [:variational =>
-        "ADVI stops: 'the number of dropped evaluations has reached its maximum'"],
+    "gp_pois_regr-gp_pois_regr" => [:variational => ADVI_STOPS],
+    "diamonds-diamonds" => [:variational => ADVI_STOPS],
+    "mesquite-mesquite" => [:variational => ADVI_STOPS],
+    "earnings-earn_height" => [:optimize => LBFGS_FAILS * " (earnings unscaled)",
+                               :pathfinder => LBFGS_FAILS * " (earnings unscaled)"],
+    "kilpisjarvi_mod-kilpisjarvi" => [:optimize => LBFGS_FAILS * " (years ~2000 as predictor)"],
+    "eight_schools-eight_schools_centered" => [:optimize => LBFGS_FAILS * " (funnel)"],
+    "mcycle_gp-accel_gp" => [:laplace => "draws are NaN at the mode L-BFGS finds",
+                             :diagnose => "finite differences differ from autodiff by more than 1e-4"],
+    "hudson_lynx_hare-lotka_volterra" => [:diagnose =>
+        "ODE solution: finite differences differ from autodiff by more than 1e-4"],
 )

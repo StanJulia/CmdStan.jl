@@ -3,7 +3,7 @@
 #   julia --project=test/posteriordb test/posteriordb/runtests.jl
 #
 # POSTERIORDB_SET picks the posteriors: "small" (the default, the CI set),
-# "full" (every posterior with reference draws; hours), or a comma-separated
+# "full" (every posterior with reference draws, 61 in all), or a comma-separated
 # list of posterior names. CmdStan comes from CMDSTAN, as for the main tests.
 #
 # The checks, per posterior:
@@ -14,8 +14,9 @@
 # * Optimize, Laplace (on the mode), Variational, Pathfinder: runs, with every
 #   value read back at the right place and the declared dimensions.
 # * GenerateQuantities and LogProb on the fit: parameters copied exactly; log
-#   density equal to Sample's lp__ up to a constant. The fit is saved with
-#   sig_figs = 18, as rounded draws can fail Stan's constraint checks.
+#   density equal to Sample's lp__ up to a constant. (With CmdStan's default
+#   of 8 significant digits instead of CmdstanJ's 18, rounded draws fail
+#   Stan's constraint checks here: dogs_nonhierarchical, normal_mixture_k.)
 # * Diagnose: runs.
 # Nothing is stored besides PosteriorDB itself: a CmdStan release needs no
 # new expected values.
@@ -144,23 +145,28 @@ function check_posterior(name; seed = 1)
     dims = declared_dims(m)
     run(meth) = stan(m, meth; data, seed)
 
-    # Full precision: GenerateQuantities and LogProb read these draws back, and
-    # Stan's constraint checks (simplex sums, unit vectors of Cholesky factors)
-    # can fail on values rounded to CmdStan's default 8 significant digits.
-    fit, times[:sample] = timed(() -> stan(m, Sample(); data, seed,
-                                           output = OutputSettings(sig_figs = 18)))
+    fit, times[:sample] = timed(() -> run(Sample()))
     @testset "sample" begin
         @test success(fit)
         check_reading(fit, dims)
         n = check_summary(fit)
         n > 0 && push!(notes, "stansummary NaN on $n columns with subnormal draws")
         dg = sampler_diagnostics(fit)
-        dg.ok || push!(notes, "sampler: $(sum(dg.divergent)) divergent, R̂ flags $(length(dg.high_rhat))")
+        if !dg.ok
+            flags = String[]
+            sum(dg.divergent) > 0 && push!(flags, "$(sum(dg.divergent)) divergent")
+            sum(dg.treedepth_hits) > 0 && push!(flags, "$(sum(dg.treedepth_hits)) at max tree depth")
+            any(<(0.3), dg.ebfmi) && push!(flags, "low E-BFMI")
+            isempty(dg.high_rhat) || push!(flags, "$(length(dg.high_rhat)) high R̂")
+            isempty(dg.low_ess) || push!(flags, "$(length(dg.low_ess)) low ESS")
+            push!(notes, "sampler: " * join(flags, ", "))
+        end
         if has_reference(PDB, name)
             z = check_reference(PDB, name, fit)
             push!(notes, @sprintf("max z vs reference %.1f", z))
         end
     end
+    haskey(skip, :laplace) && push!(notes, "laplace skipped: $(skip[:laplace])")
     # With the Jacobian: the mode on the unconstrained scale, which exists for
     # hierarchical models (without it the mode can sit at a scale of 0) and is
     # the mode CmdStan's docs advise for Laplace.
@@ -183,12 +189,16 @@ function check_posterior(name; seed = 1)
     # Diagnose: CmdStan exits with 1 when an absolute gradient error is above
     # its threshold (1e-6), which large gradients reach by rounding alone, so
     # the check is on the table: errors small relative to the gradient.
+    if haskey(skip, :diagnose)
+        push!(notes, "diagnose skipped: $(skip[:diagnose])")
+    else
     dr, times[:diagnose] = timed(() -> stan(m, Diagnose(); data, seed, throw_on_error = false))
     @testset "diagnose" begin
         t = read_diagnose(dr.output_files[1]).gradients
         # one row per unconstrained parameter: 0, 1, …
         @test !isempty(t.param_idx) && t.param_idx == 0:length(t.param_idx)-1
         @test all(abs.(t.error) .<= 1e-4 .* max.(1, abs.(t.model)))
+    end
     end
 
     if isempty(get(model_info(m), "generated quantities", Dict()))

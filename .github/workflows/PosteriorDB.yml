@@ -2,7 +2,7 @@ name: PosteriorDB
 
 # The PosteriorDB regression set (test/posteriordb): real Stan models through
 # every CmdStan method. Weekly with the small set; by hand with any set:
-# "small", "full" (every posterior with reference draws; hours) or a
+# "small", "full" (every posterior with reference draws, 61 in all) or a
 # comma-separated list of posterior names.
 
 on:
