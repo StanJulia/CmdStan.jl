@@ -1,7 +1,34 @@
-# CmdstanJ documentation
+# CmdstanJ.jl
 
 One compiled `StanModel`, every CmdStan method, all run with
-`stan(model, method; data, init, seed, num_chains, ...)`. Needs CmdStan ≥ 2.40.
+`stan(model, method; data, init, seed, num_chains, ...)`. Needs
+[CmdStan](https://mc-stan.org/docs/cmdstan-guide/) ≥ 2.40.
+
+CmdstanJ replaces the Stan.jl v10 packages (StanSample, StanOptimize,
+StanVariational, StanPathfinder, StanDiagnose, StanQuap); see
+[Migrating from Stan.jl v10](migration.md).
+
+## Quick start
+
+```julia
+using CmdstanJ
+ENV["CMDSTAN"] = "/path/to/cmdstan-2.40.0"   # if not set already
+
+src = """
+data { int<lower=0> N; array[N] int<lower=0,upper=1> y; }
+parameters { real<lower=0,upper=1> theta; }
+model { theta ~ beta(1, 1); y ~ bernoulli(theta); }
+"""
+data = (N = 10, y = [0, 1, 0, 0, 0, 0, 0, 0, 0, 1])
+
+m   = StanModel("bernoulli", src)        # compile once
+fit = stan(m, Sample(); data, seed = 1)  # 4 chains in parallel
+stan_variable(fit, :theta)               # 4000 draws
+stan_summary(fit)
+
+opt = stan(m, Optimize(); data)          # same model, another method
+lap = stan(m, Laplace(mode = opt); data) # a result as input
+```
 
 ## Methods
 
@@ -16,14 +43,14 @@ One compiled `StanModel`, every CmdStan method, all run with
 | [`LogProb`](methods/log_prob.md) | `log_prob` | Log density and gradient at given values |
 | [`Diagnose`](methods/diagnose.md) | `diagnose` | Check gradients against finite differences |
 
-## Results
+## Guide
 
-See [Reading results](results.md).
+* [Models and runs](model.md): CmdStan, `StanModel`, compilation, `stan` and its options.
+* [Reading results](results.md): draws, variables, tables, summaries, DataFrames,
+  MCMCChains and InferenceObjects.
+* [Method chaining and quap](chaining.md): results as inputs to other methods.
+* [API reference](api.md).
 
-## Chaining methods
-
-See [Method chaining](chaining.md): results as inputs to other methods, and `quap`.
-
-## Roadmap
-
-The roadmap is [planning_docs/plan.md](../../planning_docs/plan.md) in the repository.
+The roadmap is
+[planning_docs/plan.md](https://github.com/CmdstanJ/CmdstanJ/blob/main/planning_docs/plan.md)
+in the repository.

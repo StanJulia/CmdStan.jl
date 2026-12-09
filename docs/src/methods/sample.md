@@ -16,7 +16,7 @@ data = (N = 10, y = [0, 1, 0, 0, 0, 0, 0, 0, 0, 1])
 m   = StanModel("bernoulli", src)                    # compile once
 fit = stan(m, Sample(); data, num_chains = 4, seed = 123)
 
-fit.output_files      # ["…/bernoulli_sample_1.csv", …, "…_4.csv"]
+fit.output_files      # ["…/bernoulli_sample_run1_1.csv", …, "…_run1_4.csv"]
 ```
 
 ## Settings
@@ -62,6 +62,7 @@ These are the same for every method:
 | `num_threads` | C++ threads per process (default `num_chains` with `:cmdstan`). More than 1 needs `STAN_THREADS`, which models have unless `cpp_options` turns it off |
 | `output` | `OutputSettings(refresh=…, sig_figs=…, save_cmdstan_config=…, diagnostic_file=true)` |
 | `show_logging` | Echo CmdStan's console output while running |
+| `check_data`, `async`, `throw_on_error` | See [Models and runs](../model.md#Running:-stan) |
 
 Tip: use `OutputSettings(sig_figs = 18)` to keep the full precision of the draws.
 
