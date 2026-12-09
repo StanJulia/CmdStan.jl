@@ -63,3 +63,21 @@ function check_cmdstan_version(home::AbstractString = cmdstan_home(), need::Vers
 end
 
 make_command() = Sys.iswindows() ? "mingw32-make" : "make"
+
+"""
+    with_tbb(cmd::Cmd, home; windows = Sys.iswindows()) -> Cmd
+
+`cmd` (a model executable or one of CmdStan's tools) set up to find CmdStan's
+TBB library. On Windows the programs load `tbb.dll`, which is not next to them:
+without CmdStan's TBB folder on `PATH`, Windows shows a "DLL not found" dialog
+and the program waits for it (forever, without a desktop, as on CI). CmdStan's
+install guide and CmdStanPy add the folder to `PATH` the same way. Elsewhere
+`cmd` is returned unchanged (the programs carry the library's path).
+"""
+function with_tbb(cmd::Cmd, home::AbstractString; windows::Bool = Sys.iswindows())
+    windows || return cmd
+    isempty(home) && (home = cmdstan_home())
+    tbb = joinpath(home, "stan", "lib", "stan_math", "lib", "tbb")
+    path = get(ENV, "PATH", "")
+    addenv(cmd, "PATH" => isempty(path) ? tbb : tbb * ";" * path)
+end

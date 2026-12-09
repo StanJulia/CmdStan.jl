@@ -126,6 +126,16 @@ end
     @test_throws ArgumentError S.method_args(Laplace(mode = (theta = 0.5,)))
 end
 
+@testset "Windows: CmdStan's TBB folder on PATH (no CmdStan needed)" begin
+    c = `prog help-all`
+    @test S.with_tbb(c, "/cmdstan"; windows = false) === c
+    w = S.with_tbb(c, "/cmdstan"; windows = true)
+    path = only(filter(startswith("PATH="), w.env))
+    tbb = joinpath("/cmdstan", "stan", "lib", "stan_math", "lib", "tbb")
+    @test startswith(path, "PATH=" * tbb * ";")
+    @test w.exec == c.exec
+end
+
 @testset "help-all parsing (no CmdStan needed)" begin
     text = """
       method=<list element>
