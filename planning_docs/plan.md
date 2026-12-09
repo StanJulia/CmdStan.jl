@@ -367,9 +367,10 @@ Notes from phase 2:
 * Generate method structs from `<model> help-all` (or CmdStan's argument
   JSON) so new CmdStan arguments are picked up automatically.
 * Standalone tools: `stansummary`, `print`, `diagnose` binaries.
-* Server-mode / in-process runs through BridgeStan, for `log_prob` and
-  gradients without the process cost (moved here from phase 1, including the
-  v10 `bridge_path`).
+* **Disabled** (2026-12-09, not wanted): server-mode / in-process runs
+  through BridgeStan, for `log_prob` and gradients without the process cost
+  (moved here from phase 1, including the v10 `bridge_path`). `LogProb`
+  stays the way to get log densities and gradients.
 
 ## 5. Decisions
 
