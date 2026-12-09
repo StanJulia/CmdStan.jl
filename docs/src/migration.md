@@ -12,7 +12,16 @@ There are two ways to move:
   on top of CmdstanJ, so existing scripts and notebooks keep working, with
   deprecation warnings pointing to the CmdstanJ calls below. It lives at
   [github.com/CmdstanJ/CmdstanJCompatibilityLayer](https://github.com/CmdstanJ/CmdstanJCompatibilityLayer)
-  and is not registered.
+  and is not registered, so it is installed from GitHub:
+
+  ```julia
+  using Pkg
+  Pkg.add(url = "https://github.com/CmdstanJ/CmdstanJ")   # until CmdstanJ is registered
+  Pkg.add(url = "https://github.com/CmdstanJ/CmdstanJCompatibilityLayer")
+  ```
+
+  The first line is needed because Pkg looks up the layer's dependencies in
+  the registry; adding the layer alone fails while CmdstanJ is unregistered.
 * **Directly:** rewrite the calls with the tables on this page.
   [CmdstanJExamples](https://github.com/CmdstanJ/CmdstanJExamples) has the
   Stan.jl examples rewritten this way.
