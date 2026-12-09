@@ -100,8 +100,10 @@ stanc_path(home = cmdstan_home()) =
     compile!(m::StanModel; force = false)
 
 Check the program with `stanc --info`, then build the executable with CmdStan's
-makefile. Skips the build when the executable is up to date or, with
-`m.cache`, when the same program was built before. `force = true` always rebuilds.
+makefile. Skips the build when the executable in `m.tmpdir` was built from the
+same program and options (its build key, see [`cache_key`](@ref), is stored next
+to it as `<exec>.buildkey`) or, with `m.cache`, when the same program was built
+before. `force = true` always rebuilds.
 """
 function compile!(m::StanModel; force::Bool = false)
     home = cmdstan_home()
@@ -113,15 +115,24 @@ function compile!(m::StanModel; force::Bool = false)
         write(file, m.source)
     end
     m.info = stanc_info(m)
-    if !force && isfile(m.exec_path) && mtime(m.exec_path) >= mtime(file)
+    key = cache_key(m)
+    if !force && isfile(m.exec_path) && built_key(m) == key
         return m
     end
-    cached = cached_exec_path(m)
+    cached = joinpath(cache_dir(), key, basename(m.exec_path))
     if !force && m.cache && isfile(cached)
         cp(cached, m.exec_path; force = true)
+        write(key_file(m), key)
         return m
     end
 
+    # make decides by file times, so an executable newer than the .stan file
+    # would be kept even when the options changed: remove it and any leftover
+    # intermediates first.
+    base = splitext(m.exec_path)[1]
+    for f in (m.exec_path, key_file(m), base * ".hpp", base * ".o", base * ".d")
+        rm(f; force = true)
+    end
     make_vars = ["$k=$v" for (k, v) in sort!(collect(m.cpp_options))]
     cmd = `$(make_command()) -C $home $make_vars $(m.exec_path)`
     # Through the environment (not the make command line) so that CmdStan's
@@ -131,12 +142,17 @@ function compile!(m::StanModel; force::Bool = false)
     err = IOBuffer()
     ok = success(pipeline(ignorestatus(cmd); stdout = devnull, stderr = err))
     ok || throw(StanModelError(m.name, String(take!(err))))
+    write(key_file(m), key)
     if m.cache
         mkpath(dirname(cached))
         cp(m.exec_path, cached; force = true)
     end
     m
 end
+
+# The build key of the executable in tmpdir (empty if unknown).
+key_file(m::StanModel) = m.exec_path * ".buildkey"
+built_key(m::StanModel) = isfile(key_file(m)) ? strip(read(key_file(m), String)) : ""
 
 """
     build_info(m::StanModel) -> Dict{String,String}
@@ -222,8 +238,6 @@ function cache_key(m::StanModel)
     bytes2hex(SHA.digest!(ctx))[1:16]
 end
 
-cached_exec_path(m::StanModel) =
-    joinpath(cache_dir(), cache_key(m), basename(m.exec_path))
 
 # --- data checks ---------------------------------------------------------------
 

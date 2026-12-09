@@ -181,7 +181,8 @@ end
     @test m1.name == "inc_model" && isfile(m1.exec_path)
     @test dirname(file) in m1.include_paths
     @test any(endswith("prior.stanfunctions"), model_info(m1)["included_files"])
-    @test isfile(S.cached_exec_path(m1))
+    @test isfile(joinpath(S.cache_dir(), S.cache_key(m1), basename(m1.exec_path)))
+    @test S.built_key(m1) == S.cache_key(m1)
     @test success(stan(m1, Sample(num_samples = 50); seed = 1))
 
     # Same program in a new tmpdir: copied from the cache, no C++ build.
@@ -196,6 +197,19 @@ end
     @test S.cache_key(m1) != k1
     m1.stanc_options = ["--O0"]
     @test S.cache_key(m1) != k1
+
+    # Changed options in the same tmpdir: compile! rebuilds (not by file times).
+    # cache = false, so the C++ build really runs.
+    mo = StanModel("opts_$tag", "parameters { real x; } model { x ~ normal(0, 1); }";
+                   cache = false)
+    k0, t0 = S.built_key(mo), mtime(mo.exec_path)
+    compile!(mo); @test mtime(mo.exec_path) == t0          # up to date: kept
+    sleep(1.1)
+    mo.stanc_options = ["--O1"]
+    compile!(mo)
+    @test S.built_key(mo) == S.cache_key(mo) != k0 && mtime(mo.exec_path) > t0
+    t1 = mtime(mo.exec_path); sleep(1.1)
+    compile!(mo; force = true); @test mtime(mo.exec_path) > t1   # force rebuilds
 
     # A relative tmpdir works (make runs in CmdStan's folder).
     cd(mktempdir()) do

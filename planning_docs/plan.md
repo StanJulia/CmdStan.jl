@@ -19,7 +19,7 @@ StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
 | 5 migration and release | **in progress**: compatibility package started, examples ported, v10 input cases in tests | |
 | 6 later / optional | open | |
 
-257 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
+261 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
 skipped when CmdStan is not found. Known issues are collected in section 7.
 
 ---
@@ -141,7 +141,12 @@ implied_chains(::NewMethod)       = nothing       # optional: chains fixed by in
 * Executable cache in a Scratch.jl space. Its key covers the source, included
   files, stanc/make options, the CmdStan path and version, and `make/local`.
   The same program in a new `tmpdir` is copied, not rebuilt. `clear_cache()`
-  empties it.
+  empties it. The executable in `tmpdir` has its key next to it
+  (`<exec>.buildkey`): `compile!` keeps it only when the key still matches,
+  so changing `stanc_options`, `cpp_options` or an included file rebuilds it
+  (until 2026-12-09 this went by file times and needed `force = true`).
+  `force = true` deletes the old executable and intermediates first, so make
+  really rebuilds.
 * `StanModel("path/model.stan")`: the name comes from the file and its folder
   is added to `include_paths`.
 * `stanc --info` runs before the C++ build: syntax errors come back fast as
@@ -155,10 +160,8 @@ implied_chains(::NewMethod)       = nothing       # optional: chains fixed by in
 * **Moved to phase 6:** BridgeStan path (the v10 `bridge_path` field), as an
   extension alongside in-process `log_prob`.
 
-Not done, possible later: an executable built earlier in the *same* `tmpdir`
-is reused by mtime only, so changing `stanc_options` on an existing model
-needs `compile!(m; force = true)`. The data check does not look at sizes
-(`N` vs `length(y)`) or bounds: CmdStan reports those.
+Not done, by choice: the data check does not look at sizes (`N` vs
+`length(y)`) or bounds: CmdStan reports those itself.
 
 ### Phase 2: running ✅ (done, except Windows)
 * **Unique output names per run.** Each `stan` call claims the next run
