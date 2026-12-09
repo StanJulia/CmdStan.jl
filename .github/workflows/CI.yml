@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, ci]
+    branches: [main]
     tags: ['*']
   pull_request:
   workflow_dispatch:
@@ -19,7 +19,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # windows-latest is left out for now (2026-12-09): CmdStan builds there
+        # with mingw32-make, but the test step ran for over an hour without
+        # finishing. Add it back once that is understood.
+        os: [ubuntu-latest, macos-latest]
         julia: ['1']
         cmdstan: ['2.40.0']
         include:
