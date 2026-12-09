@@ -7,7 +7,7 @@ StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
 
 **Name (decided 2026-12-08): CmdstanJ**, registered as a new package. Stan.jl stays at v10 and its packages get bug fixes only.
 
-## Status (2026-12-08)
+## Status (2026-12-09)
 
 | Phase | State | Commit |
 |---|---|---|
@@ -195,7 +195,7 @@ Notes from phase 2:
 * CmdStan's default `profile_file = profile.csv` lands in the current
   directory for programs with `profile` blocks, unless
   `OutputSettings(profile_file = true)` is set.
-* The default `num_chains` is still 1 (open decision in section 5).
+* The default `num_chains` was 1 in phase 2; it is now 4 for `Sample`, run in parallel (`5c4847b`, see section 5).
 
 ### Phase 3: reading results ✅ (done)
 * **Own Stan CSV reader** (`read_stan_csv` → `StanCSV`): header comments
