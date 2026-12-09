@@ -58,6 +58,7 @@ function StanModel(name::AbstractString, source::AbstractString;
         cache::Bool = true)
     isempty(strip(source)) && throw(ArgumentError("Stan program `$name` is empty"))
     tmpdir = abspath(tmpdir)     # make runs in CmdStan's folder
+    check_no_space(tmpdir, name)
     isdir(tmpdir) || mkpath(tmpdir)
     base = joinpath(tmpdir, name)
     exec_path = Sys.iswindows() ? base * ".exe" : base
@@ -86,11 +87,47 @@ cpp_value(v) = string(v)
 stan_file(m::StanModel) = joinpath(m.tmpdir, m.name * ".stan")
 output_base(m::StanModel) = joinpath(m.tmpdir, m.name)
 
-"All stanc3 flags for this model: `stanc_options` plus `--include-paths`."
-function stanc_flags(m::StanModel)
+"""
+All stanc3 flags for this model: `stanc_options` plus `--include-paths`.
+`paths` replaces `m.include_paths` (see [`make_include_paths`](@ref)).
+"""
+function stanc_flags(m::StanModel; paths = m.include_paths)
     flags = copy(m.stanc_options)
-    isempty(m.include_paths) || push!(flags, "--include-paths=" * join(m.include_paths, ","))
+    isempty(paths) || push!(flags, "--include-paths=" * join(paths, ","))
     flags
+end
+
+# CmdStan's makefile splits paths at spaces, so the executable's path (tmpdir
+# and model name) cannot contain one.
+function check_no_space(tmpdir, name)
+    for (what, s) in (("model name", name), ("tmpdir", tmpdir))
+        any(isspace, s) && throw(ArgumentError(
+            "the $what \"$s\" contains a space, which CmdStan's makefile cannot handle. " *
+            "Use a $what without spaces" *
+            (what == "tmpdir" ? " (the default, a new temporary folder, has none)." : ".")))
+    end
+end
+
+"""
+`m.include_paths` as passed to make in `STANCFLAGS`, which make splits at
+spaces: a path with a space is replaced by a symlink to it in `m.tmpdir`
+(`include_<i>`). stanc itself and the cache key use the real paths.
+"""
+function make_include_paths(m::StanModel)
+    map(enumerate(m.include_paths)) do (i, p)
+        any(isspace, p) || return p
+        link = joinpath(m.tmpdir, "include_$i")
+        islink(link) && readlink(link) == p && return link
+        rm(link; force = true)
+        try
+            symlink(p, link; dir_target = true)
+        catch e
+            throw(ArgumentError("the include path \"$p\" contains a space, which " *
+                "CmdStan's makefile cannot handle, and linking to it from $(m.tmpdir) " *
+                "failed ($(sprint(showerror, e))). Move it to a folder without spaces."))
+        end
+        link
+    end
 end
 
 stanc_path(home = cmdstan_home()) =
@@ -106,6 +143,7 @@ to it as `<exec>.buildkey`) or, with `m.cache`, when the same program was built
 before. `force = true` always rebuilds.
 """
 function compile!(m::StanModel; force::Bool = false)
+    check_no_space(m.tmpdir, m.name)
     home = cmdstan_home()
     check_cmdstan_version(home)
     m.cmdstan_home = home
@@ -137,7 +175,7 @@ function compile!(m::StanModel; force::Bool = false)
     cmd = `$(make_command()) -C $home $make_vars $(m.exec_path)`
     # Through the environment (not the make command line) so that CmdStan's
     # own `STANCFLAGS+=` in make/local still applies.
-    flags = stanc_flags(m)
+    flags = stanc_flags(m; paths = make_include_paths(m))
     isempty(flags) || (cmd = addenv(cmd, "STANCFLAGS" => join(flags, " ")))
     err = IOBuffer()
     ok = success(pipeline(ignorestatus(cmd); stdout = devnull, stderr = err))

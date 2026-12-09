@@ -218,6 +218,25 @@ end
         @test isabspath(mr.tmpdir) && isfile(mr.exec_path)
     end
 
+    # Spaces: CmdStan's makefile splits paths at them. A tmpdir or name with a
+    # space is refused; an include folder with one (here the .stan file's own
+    # folder) is reached through a symlink in tmpdir.
+    sp = joinpath(mktempdir(), "with space"); mkpath(sp)
+    @test_throws ArgumentError StanModel("sp", "parameters { real x; } model { }"; tmpdir = sp)
+    @test_throws ArgumentError StanModel("a b", "parameters { real x; } model { }")
+    write(joinpath(sp, "prior.stanfunctions"),
+          "real my_prior_lpdf(real x) { return normal_lpdf(x | 0, 1); }\n")
+    write(joinpath(sp, "spaced.stan"), """
+    // $tag
+    functions { #include prior.stanfunctions }
+    parameters { real mu; }
+    model { mu ~ my_prior(); }
+    """)
+    ms = StanModel(joinpath(sp, "spaced.stan"); cache = false)
+    @test isfile(ms.exec_path) && sp in ms.include_paths
+    @test islink(joinpath(ms.tmpdir, "include_1"))
+    @test success(stan(ms, Sample(num_samples = 50); seed = 1))
+
     # stanc errors are reported without starting the C++ build.
     err = try StanModel("bad", "parameters { real x } model { }"); "" catch e; e end
     @test err isa StanModelError && occursin("Syntax error", err.message)

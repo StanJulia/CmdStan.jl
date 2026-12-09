@@ -19,7 +19,7 @@ StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
 | 5 migration and release | **in progress**: compatibility package started, examples ported, v10 input cases in tests | |
 | 6 later / optional | open | |
 
-261 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
+266 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
 skipped when CmdStan is not found. Known issues are collected in section 7.
 
 ---
@@ -167,7 +167,9 @@ Not done, by choice: the data check does not look at sizes (`N` vs
 * **Unique output names per run.** Each `stan` call claims the next run
   number for `<model>_<method>` in `tmpdir` (under a lock, so concurrent async
   runs never collide). Files are `<model>_<method>_run<k>[_<chain>].csv`.
-  `StanResult.run_id` records it.
+  `StanResult.run_id` records it. The lock is per Julia session: two
+  sessions given the same `tmpdir` could pick the same number (each model
+  gets its own new `tmpdir` by default, so this needs a shared one).
 * **Chain strategy:** `Sample` runs 4 chains by default, in parallel.
   `chains = :cmdstan` (one process, CmdStan's `num_chains`, with
   `num_threads = num_chains` unless given; the default for executables built
@@ -189,8 +191,13 @@ Not done, by choice: the data check does not look at sizes (`N` vs
   result, `kill` cancels every process (`result.cancelled`), and `istaskdone`
   works too.
 * **Not done: Windows.** Path quoting and `mingw32-make` are untested (no
-  Windows machine here). Known: CmdStan's makefile cannot build a target path
-  that contains spaces, so `tmpdir` must not have spaces on any OS.
+  Windows machine here).
+* **Spaces in paths** (2026-12-09): CmdStan's makefile splits paths at
+  spaces. A `tmpdir` or model name with a space is refused with an
+  `ArgumentError` (it used to fail as "stanc: too many arguments"). An
+  include path with a space, such as the folder of
+  `StanModel("My Project/model.stan")`, reaches make through a symlink
+  `include_<i>` in `tmpdir`; stanc and the cache key keep the real path.
 
 Notes from phase 2:
 * A cached executable keeps the path of the `.stan` file it was built from,
