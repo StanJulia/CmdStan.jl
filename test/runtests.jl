@@ -128,6 +128,8 @@ end
 
 home = try cmdstan_home() catch; "" end
 if isempty(home) || !isdir(home)
+    # On CI a missing CmdStan is a setup error, not a reason to skip.
+    get(ENV, "CI", "false") == "true" && error("CmdStan not found on CI (set ENV[\"CMDSTAN\"])")
     @info "CmdStan not found: skipping end-to-end tests"
 else
 @testset "end-to-end, all methods on one model (CmdStan $(cmdstan_version()))" begin

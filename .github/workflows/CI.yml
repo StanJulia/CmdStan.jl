@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Julia ${{ matrix.julia }} - ${{ matrix.os }} - CmdStan ${{ matrix.cmdstan }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        julia: ['1']
+        cmdstan: ['2.40.0']
+        include:
+          - os: ubuntu-latest
+            julia: '1.10'          # oldest supported
+            cmdstan: '2.40.0'
+    env:
+      CMDSTAN: ${{ github.workspace }}/.cmdstan/cmdstan-${{ matrix.cmdstan }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # CmdStan: built from the release tarball once per OS and version, then cached.
+      - name: Cache CmdStan
+        id: cache-cmdstan
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CMDSTAN }}
+          key: cmdstan-${{ matrix.cmdstan }}-${{ runner.os }}-${{ runner.arch }}-v1
+      - name: Build CmdStan
+        if: steps.cache-cmdstan.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          mkdir -p .cmdstan && cd .cmdstan
+          curl -fsSL "https://github.com/stan-dev/cmdstan/releases/download/v${{ matrix.cmdstan }}/cmdstan-${{ matrix.cmdstan }}.tar.gz" | tar xz
+          cd "cmdstan-${{ matrix.cmdstan }}"
+          if [ "$RUNNER_OS" = "Windows" ]; then MAKE=mingw32-make; else MAKE=make; fi
+          $MAKE -j4 build
+
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: ${{ matrix.julia }}
+      - uses: julia-actions/cache@v2
+      - uses: julia-actions/julia-buildpkg@v1
+      - uses: julia-actions/julia-runtest@v1
