@@ -16,7 +16,7 @@ StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
 | 2 running | ✅ done, Windows untested | `71b0fee` |
 | 3 reading results | ✅ done | `230037d` |
 | 4 method chaining, `quap` | ✅ done | `5cdc988` |
-| 5 migration and release | **in progress**: compatibility package started, examples ported, v10 input cases in tests | |
+| 5 migration and release | **in progress**: compatibility layer done (groups 1–7), examples ported, v10 input cases in tests; open: license, CI/Windows, docs site and migration guide, registration | |
 | 6 later / optional | open | |
 
 269 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
@@ -320,12 +320,14 @@ Notes from phase 2:
   `Examples/`, `Examples-Stan-Methods/` and the copies under `test/`),
   rewritten for the CmdstanJ API, each with `@test` checks; its test runner
   (modelled on Stan.jl's) runs every example in its own module and testset,
-  logging to `test/logs`. 22 examples, 84 tests, all passing; three more are
+  logging to `test/logs`. 22 examples, 86 tests, all passing (2026-12-09); three more are
   optional (GLMakie, PosteriorDB, the 32 MB red cards CSV) and were run once
   by hand. PosteriorDB stays out of CmdstanJ's default tests.
   * The **unchanged v10 scripts** are copied to
     `CmdstanJCompatibilityLayer/test/v10/`: they become the compatibility
-    layer's tests (not run yet).
+    layer's acceptance tests: 44 of 59 pass, the rest fail under v10 too,
+    use left-out features or need data not in the repo (see the layer's
+    plan, group 7).
   * Stan.jl's **input test cases** (InitThetaDict, InitThetaDictArray,
     InitThetaFile, ScalarObs, ZeroLengthArray, MatrixInput,
     Cholesky-factor-cov) are now CmdstanJ tests (`test/input_cases.jl`).
@@ -334,9 +336,12 @@ Notes from phase 2:
     `array[2] vector[500]` for `array[500] vector[2]` (it never ran; it was
     not in Stan.jl's test list), and `test_LKJ` left `sigma` unbounded.
   * Still open: a PosteriorDB regression set across all methods.
+* **License:** none of the three repos has a LICENSE file yet. The General
+  registry requires one; Stan.jl and its packages are MIT (StanJulia).
 * Documentation: Documenter site from `docs/src` (method pages, results and
   chaining pages exist), plus a v10 → CmdstanJ migration guide.
-* Windows testing (CI on Windows, against CmdStan 2.40 and the latest).
+* CI: none of the three repos has GitHub Actions yet. Windows testing (CI on
+  Windows, against CmdStan 2.40 and the latest) is part of it.
 * Register **CmdstanJ** in the General registry as a new package. Expect
   manual review: AutoMerge's name-similarity check will likely flag it against
   the old, deprecated CmdStan.jl, so the registration PR should say how the two
