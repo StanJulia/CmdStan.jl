@@ -32,6 +32,7 @@ include("methods/laplace.jl")
 include("methods/generate_quantities.jl")
 include("methods/log_prob.jl")
 include("methods/diagnose.jl")
+include("methods/argument_tree.jl")
 
 include("run/output.jl")
 include("run/cmdline.jl")
@@ -48,7 +49,7 @@ include("quap.jl")
 
 export
     # CmdStan installation
-    cmdstan_home, set_cmdstan_home!, cmdstan_version,
+    cmdstan_home, set_cmdstan_home!, cmdstan_version, cmdstan_arguments, CmdStanArgument,
     # Model
     StanModel, compile!, StanModelError, model_info, build_info, check_data, clear_cache,
     # Methods

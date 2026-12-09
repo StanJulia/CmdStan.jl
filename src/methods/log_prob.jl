@@ -25,7 +25,7 @@ Base.@kwdef struct LogProb <: StanMethod
     jacobian::Union{Nothing,Bool} = nothing
 end
 
-method_name(::LogProb) = "log_prob"
+method_name(::Type{LogProb}) = "log_prob"
 
 function method_args(l::LogProb)
     (l.unconstrained_params === nothing) ⊻ (l.constrained_params === nothing) ||

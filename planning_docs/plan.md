@@ -19,7 +19,7 @@ StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
 | 5 migration and release | **in progress**: compatibility layer done (groups 1–7), examples ported, v10 input cases in tests; CI (Linux, macOS) and docs site done; open: Windows, registration | |
 | 6 later / optional | open | |
 
-269 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
+423 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
 skipped when CmdStan is not found. Known issues are collected in section 7.
 
 ---
@@ -114,7 +114,7 @@ The method interface (all that is needed to add a CmdStan method):
 
 ```julia
 struct NewMethod <: StanMethod ... end
-method_name(::NewMethod)          = "new_method"
+method_name(::Type{NewMethod})    = "new_method"
 method_args(::NewMethod)          = String[...]   # tokens after method=…
 supports_chains(::NewMethod)      = false         # optional
 min_cmdstan_version(::NewMethod)  = v"2.xx"       # optional
@@ -364,9 +364,30 @@ Notes from phase 2:
   CmdstanJ. Those repos are not changed in this phase.
 
 ### Phase 6: later / optional
-* Generate method structs from `<model> help-all` (or CmdStan's argument
-  JSON) so new CmdStan arguments are picked up automatically.
-* Standalone tools: `stansummary`, `print`, `diagnose` binaries.
+* ✅ (2026-12-09) **Method structs checked against `<model> help-all`**
+  instead of generated from it: generating would lose `method_args`' rules
+  (engine implied by `max_depth`/`int_time`, argument order, `fixed_param`
+  checks), the flattened names and the docstrings. There is no argument
+  JSON in CmdStan 2.40. `parse_help_all` reads the tree (88 arguments:
+  path, type, valid values, default); `cmdstan_arguments(model)` caches it
+  per CmdStan installation. Tests:
+  * coverage: every argument of a method is a field and every field an
+    argument, except `num_chains` (a `stan` keyword) and Diagnose's `test`
+    (one value). A CmdStan release that adds or removes an argument fails
+    here, naming it;
+  * the documented defaults in `docs/src/methods/*.md` equal CmdStan's;
+  * every bound's end point is tried on the executable.
+  `stan` checks set values against the ranges and choices first
+  (`Sample(delta = 1.5)` is an `ArgumentError` naming the field).
+  `help-all` is wrong for 7 arguments in 2.40 (`num_samples`, `num_warmup`,
+  `init_buffer`, `term_buffer`, `window` and Laplace's `draws` accept 0;
+  `delta` rejects 1): `VALID_OVERRIDES` holds CmdStan's actual rules.
+* Standalone tools: `stansummary`, `print`, `diagnose` binaries. Already used
+  on results: `stan_summary(fit)` runs `bin/stansummary`,
+  `sampler_diagnostics(fit)` runs `bin/diagnose`; `bin/print` is the old,
+  deprecated name of `stansummary`. Open: running them on CSV files that
+  are not a `StanResult` of this session (CmdStanPy or cmdstanr runs, files
+  on disk), e.g. `stan_summary(files)`.
 * **Disabled** (2026-12-09, not wanted): server-mode / in-process runs
   through BridgeStan, for `log_prob` and gradients without the process cost
   (moved here from phase 1, including the v10 `bridge_path`). `LogProb`

@@ -31,7 +31,7 @@ Base.@kwdef struct Optimize <: StanMethod
     save_iterations::Union{Nothing,Bool} = nothing
 end
 
-method_name(::Optimize) = "optimize"
+method_name(::Type{Optimize}) = "optimize"
 
 const _BFGS_TOLS = (:init_alpha, :tol_obj, :tol_rel_obj, :tol_grad, :tol_rel_grad, :tol_param)
 

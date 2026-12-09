@@ -25,7 +25,7 @@ Base.@kwdef struct Laplace <: StanMethod
     calculate_lp::Union{Nothing,Bool} = nothing
 end
 
-method_name(::Laplace) = "laplace"
+method_name(::Type{Laplace}) = "laplace"
 
 method_args(l::Laplace) =
     [kv(:mode, input_path(l.mode, "mode")); kvs(l, :jacobian, :draws, :calculate_lp)]

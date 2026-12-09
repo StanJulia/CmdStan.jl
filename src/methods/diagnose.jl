@@ -16,6 +16,6 @@ Base.@kwdef struct Diagnose <: StanMethod
     error::Union{Nothing,Float64} = nothing
 end
 
-method_name(::Diagnose) = "diagnose"
+method_name(::Type{Diagnose}) = "diagnose"
 
 method_args(d::Diagnose) = group("test=gradient", kvs(d, :epsilon, :error))

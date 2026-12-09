@@ -87,6 +87,23 @@ opt = stan(m, Optimize(jacobian = true); data)
 
 `cmdline(m, method; ...)` shows the CmdStan command without running it.
 
+### Checked settings
+
+Before CmdStan starts, the values set in the method are checked against
+CmdStan's own rules, read from the executable's `help-all`
+(`cmdstan_arguments(m)` returns that argument tree):
+
+```julia
+stan(m, Sample(delta = 1.5); data)
+# ArgumentError: Sample: delta = 1.5 is not valid for CmdStan's
+# method.sample.adapt.delta: valid values are 0.1 <= delta < 1
+```
+
+Ranges and choices (`metric = :dense_e`, `algorithm = :lbfgs`) are checked;
+files are left to CmdStan. Where `help-all` states a rule that CmdStan itself
+does not apply (for example it says `0 < num_samples`, but 0 is accepted),
+CmdstanJ follows CmdStan.
+
 ### Files
 
 Each call gets the next run number for its model and method, so results are

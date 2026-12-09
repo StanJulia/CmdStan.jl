@@ -21,7 +21,7 @@ Base.@kwdef struct GenerateQuantities <: StanMethod
     fitted_params::Any
 end
 
-method_name(::GenerateQuantities) = "generate_quantities"
+method_name(::Type{GenerateQuantities}) = "generate_quantities"
 supports_chains(::GenerateQuantities) = true
 
 method_args(g::GenerateQuantities) = kv(:fitted_params, input_path(g.fitted_params, "fitted_params"))

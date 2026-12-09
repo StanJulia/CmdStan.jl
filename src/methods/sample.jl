@@ -46,7 +46,7 @@ Base.@kwdef struct Sample <: StanMethod
     stepsize_jitter::Union{Nothing,Float64} = nothing
 end
 
-method_name(::Sample) = "sample"
+method_name(::Type{Sample}) = "sample"
 supports_chains(::Sample) = true
 
 function method_args(s::Sample)

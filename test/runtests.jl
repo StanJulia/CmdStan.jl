@@ -126,12 +126,153 @@ end
     @test_throws ArgumentError S.method_args(Laplace(mode = (theta = 0.5,)))
 end
 
+@testset "help-all parsing (no CmdStan needed)" begin
+    text = """
+      method=<list element>
+        Analysis method
+        Valid values: sample, optimize
+        Defaults to sample
+
+        sample
+          Bayesian inference
+          Valid subarguments: num_samples, adapt
+
+          num_samples=<int>
+            Number of sampling iterations
+            Valid values: 0 < num_samples
+            Defaults to 1000
+
+          adapt
+            Warmup Adaptation
+
+            delta=<double>
+              Adaptation target acceptance statistic
+              Valid values: 0.100000 <= delta <= 1.000000
+              Defaults to 0.8
+
+      id=<int>
+        Unique process identifier
+        Valid values: id >= 0
+        Defaults to 1
+    """
+    t = S.parse_help_all(text)
+    @test [a.path for a in t] == ["method", "method.sample.num_samples",
+                                  "method.sample.adapt.delta", "id"]
+    @test t[3].type == "double" && t[3].default == "0.8"
+    @test S.valid_check(t[1])(:optimize) && !S.valid_check(t[1])(:adam)
+    @test S.valid_check(t[4])(0) && !S.valid_check(t[4])(-1)
+    # num_samples and delta use the corrected rules (VALID_OVERRIDES).
+    @test S.valid_check(t[2])(0) && !S.valid_check(t[2])(-1)
+    @test S.valid_check(t[3])(0.1) && S.valid_check(t[3])(0.99) && !S.valid_check(t[3])(1.0)
+    @test S.argument_fields(Sample, t) ==
+        Dict("method.sample.num_samples" => :num_samples, "method.sample.adapt.delta" => :delta)
+end
+
 home = try cmdstan_home() catch; "" end
 if isempty(home) || !isdir(home)
     # On CI a missing CmdStan is a setup error, not a reason to skip.
     get(ENV, "CI", "false") == "true" && error("CmdStan not found on CI (set ENV[\"CMDSTAN\"])")
     @info "CmdStan not found: skipping end-to-end tests"
 else
+@testset "CmdStan's argument tree (help-all) and the method structs" begin
+    m = StanModel("argtree", "parameters { real a; } model { a ~ normal(0, 1); }")
+    tree = cmdstan_arguments(m)
+    @test length(tree) > 80 && all(a -> !isempty(a.type), tree)
+
+    # Coverage: every CmdStan argument of a method is a field, and every field
+    # an argument, apart from these. A new CmdStan release that adds, renames
+    # or removes an argument fails here, naming it.
+    not_fields = Dict(Sample => ["method.sample.num_chains"],                # a stan keyword
+                      GenerateQuantities => ["method.generate_quantities.num_chains"],
+                      Diagnose => ["method.diagnose.test"])                  # only "gradient"
+    for T in (Sample, Optimize, Variational, Pathfinder, Laplace,
+              GenerateQuantities, LogProb, Diagnose)
+        fmap = S.argument_fields(T, tree)
+        args = [a.path for a in S.method_arguments(T, tree)]
+        @test sort(setdiff(args, keys(fmap))) == sort(get(not_fields, T, String[]))
+        @test isempty(setdiff(fieldnames(T), values(fmap)))
+    end
+
+    # The rules match what CmdStan accepts: each bound's end point is tried on
+    # the executable (VALID_OVERRIDES corrects help-all where it is wrong).
+    lists = Set(a.path for a in tree if a.type == "list element")
+    function tokens(path, value)
+        parts = split(path, '.'); out = String[]
+        for i in 1:length(parts)-1
+            p = join(parts[1:i], '.')
+            p in lists && continue
+            push!(out, i > 1 && join(parts[1:i-1], '.') in lists ?
+                       "$(parts[i-1])=$(parts[i])" : String(parts[i]))
+        end
+        push!(out, "$(parts[end])=$value")
+    end
+    function accepts(path, value)
+        out = IOBuffer()
+        cmd = `$(m.exec_path) $(tokens(path, value)) output file=$(joinpath(m.tmpdir, "probe.csv"))`
+        run(pipeline(ignorestatus(cmd); stdout = out, stderr = out))
+        !occursin("is not a valid value", String(take!(out)))
+    end
+    nprobed = 0
+    for a in tree
+        startswith(a.path, "method.") || continue
+        rule = S.valid_text(a)
+        for m2 in eachmatch(r"(-?[0-9.]+) (<=?) [a-z_]+|[a-z_]+ (<=?) (-?[0-9.]+)", rule)
+            v, op = m2[1] !== nothing ? (m2[1], m2[2]) : (m2[4], m2[3])
+            v = a.type == "double" ? v : string(round(Int, parse(Float64, v)))
+            ok = accepts(a.path, v)
+            ok == (op == "<=") || @warn "CmdStan disagrees with the rule" a.path rule v ok
+            @test ok == (op == "<=")
+            nprobed += 1
+        end
+    end
+    @test nprobed > 30
+
+    # Out-of-range values and unknown choices fail before CmdStan runs.
+    for bad in (Sample(delta = 1.0), Sample(num_samples = -1), Sample(metric = :dense),
+                Optimize(algorithm = :adam), Variational(eta = 0.0), Pathfinder(num_paths = 0))
+        @test_throws ArgumentError stan(m, bad; num_chains = 1)
+    end
+    err = try stan(m, Sample(delta = 1.5)); "" catch e; sprint(showerror, e) end
+    @test occursin("delta = 1.5", err) && occursin("0.1 <= delta < 1", err)
+    @test success(stan(m, Sample(num_samples = 0, num_warmup = 10); num_chains = 1))
+
+    # The defaults in the method pages are CmdStan's.
+    pages = (Sample => "sample", Optimize => "optimize", Laplace => "laplace",
+             Pathfinder => "pathfinder", Variational => "variational",
+             GenerateQuantities => "generate_quantities", LogProb => "log_prob",
+             Diagnose => "diagnose")
+    docdir = joinpath(@__DIR__, "..", "docs", "src", "methods")
+    norm(s) = (s = strip(replace(s, "`" => "", "2π" => string(2π))); startswith(s, ":") ? s[2:end] :
+               s in ("none", "(required)", "—") ? "" : s)
+    same(d, c) = (x = tryparse(Float64, d); y = tryparse(Float64, c);
+                  x !== nothing && y !== nothing ? isapprox(x, y; rtol = 1e-4) : d == c)
+    ncompared = 0
+    for (T, p) in pages
+        fmap = S.argument_fields(T, tree)
+        for line in eachline(joinpath(docdir, p * ".md"))
+            row = match(r"^\| ((?:`[a-z_0-9]+`(?:, )?)+) \| ([^|]*) \|", line)
+            row === nothing && continue
+            fs = Symbol.(getindex.(eachmatch(r"`([a-z_0-9]+)`", row[1]), 1))
+            ds = norm.(split(row[2], ", "))
+            length(ds) == length(fs) || (ds = fill(norm(row[2]), length(fs)))
+            for (f, d) in zip(fs, ds)
+                paths = [k for (k, v) in fmap if v == f]
+                isempty(paths) && continue
+                c = tree[findfirst(a -> a.path == paths[1], tree)].default
+                # "as [Optimize](optimize.md)": Optimize's CmdStan default must agree.
+                if startswith(d, "as [Optimize]")
+                    ofields = S.argument_fields(Optimize, tree)
+                    d = tree[findfirst(a -> get(ofields, a.path, nothing) == f, tree)].default
+                end
+                same(d, c) || @warn "Documented default differs from CmdStan's" T f d c
+                @test same(d, c)
+                ncompared += 1
+            end
+        end
+    end
+    @test ncompared > 50
+end
+
 @testset "end-to-end, all methods on one model (CmdStan $(cmdstan_version()))" begin
     src = """
     data { int<lower=0> N; array[N] int<lower=0,upper=1> y; }

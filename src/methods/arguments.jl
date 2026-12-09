@@ -9,7 +9,7 @@ applies". Only fields that were set end up on the command line, so defaults
 stay owned by CmdStan instead of being copied into Julia.
 
 To add a method, define a subtype plus:
-* `method_name(::T)::String`: the CmdStan name, e.g. `"sample"`
+* `method_name(::Type{T})::String`: the CmdStan name, e.g. `"sample"`
 * `method_args(::T)::Vector{String}`: tokens after `method=<name>`
 * optionally `supports_chains(::T)`, `min_cmdstan_version(::T)`
 """
@@ -17,12 +17,14 @@ abstract type StanMethod end
 
 """
     method_name(method) -> String
+    method_name(T::Type{<:StanMethod}) -> String
     method_name(result::StanResult) -> String
 
 CmdStan's name for a method (`"sample"`, `"optimize"`, …), as in
 `method=<name>` and the output file names.
 """
-method_name(m::StanMethod) = error("method_name not implemented for $(typeof(m))")
+method_name(m::StanMethod) = method_name(typeof(m))
+method_name(T::Type{<:StanMethod}) = error("method_name not implemented for $T")
 method_args(m::StanMethod) = error("method_args not implemented for $(typeof(m))")
 
 "Whether CmdStan's `num_chains` applies to this method (only sample, generate_quantities)."

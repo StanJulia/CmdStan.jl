@@ -22,6 +22,8 @@ StanModelError
 cmdstan_home
 set_cmdstan_home!
 cmdstan_version
+cmdstan_arguments
+CmdStanArgument
 ```
 
 ## Methods

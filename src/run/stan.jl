@@ -44,6 +44,10 @@ Run any CmdStan method on a compiled model.
   showing the end of CmdStan's output. With `false`, return the `StanResult`,
   and check it with `success(result)`.
 
+Method settings are checked against CmdStan's own valid values (from
+`help-all`, see [`cmdstan_arguments`](@ref)) before anything runs, so
+`Sample(delta = 1.5)` is an `ArgumentError` naming the field.
+
 Every call gets a new run number, so output files are named like
 `<model>_<method>_run<k>[_<chain>].csv` in `model.tmpdir`, and an earlier
 result's files are never overwritten. A method that needs a newer CmdStan than
@@ -68,6 +72,7 @@ function stan(model::StanModel, method::StanMethod = Sample();
     reject_per_chain_data(data)
     isfile(model.exec_path) && model.info !== nothing || compile!(model)
     check_cmdstan_version(model, method)
+    check_arguments(model, method)      # ranges and choices, from CmdStan's help-all
     check_data && CmdstanJ.check_data(model, data)
 
     run_id, base = reserve_run(model, method_name(method))

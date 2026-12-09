@@ -33,7 +33,7 @@ Base.@kwdef struct Pathfinder <: StanMethod
     num_elbo_draws::Union{Nothing,Int} = nothing
 end
 
-method_name(::Pathfinder) = "pathfinder"
+method_name(::Type{Pathfinder}) = "pathfinder"
 
 method_args(p::Pathfinder) = kvs(p, fieldnames(Pathfinder)...)
 

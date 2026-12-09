@@ -26,7 +26,7 @@ Base.@kwdef struct Variational <: StanMethod
     output_samples::Union{Nothing,Int} = nothing
 end
 
-method_name(::Variational) = "variational"
+method_name(::Type{Variational}) = "variational"
 
 function method_args(v::Variational)
     args = kv(:algorithm, v.algorithm)
