@@ -118,6 +118,14 @@ returns columns `name`, `Mean`, `MCSE`, `StdDev`, `MAD`, the percentiles,
 `ESS_bulk`, `ESS_tail`, `ESS_bulk/s` and `R_hat`. Complex variables are left
 out, because `stansummary` in CmdStan 2.40 hangs on them.
 
+It also takes CmdStan CSV files directly, one per chain, for draws that are
+not a `StanResult` of this session (an earlier session, CmdStanPy, cmdstanr):
+
+```julia
+stan_summary(["fit_1.csv", "fit_2.csv", "fit_3.csv", "fit_4.csv"])
+stan_summary("fit_1.csv"; percentiles = [10, 50, 90])
+```
+
 ## Sampler diagnostics
 
 `sampler_diagnostics(fit; print = false)` makes the checks of CmdStan's

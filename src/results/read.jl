@@ -339,11 +339,18 @@ Tables.columns(r::StanResult) = table(r)
 """
     stan_summary(r::StanResult; percentiles = nothing, sig_figs = nothing,
                  print = false) -> NamedTuple of vectors
+    stan_summary(files; percentiles, sig_figs, print)
 
 Run CmdStan's `stansummary` on the draws: mean, MCSE, sd, MAD, percentiles,
 ESS (bulk and tail) and R̂ per column. Returns a column table with `name` first
 (the names `stansummary` uses, e.g. `"b[1]"`). `print = true` also shows
 `stansummary`'s text report.
+
+`files` is a path or a `Vector` of paths to CmdStan output CSVs, one per
+chain: CSVs from an earlier session, from CmdStanPy or cmdstanr, or copied
+from elsewhere. They are read as `stansummary` reads them (saved warmup draws
+are left out); `stansummary` comes from the CmdStan in use
+([`cmdstan_home`](@ref)).
 
 For methods with draws other than `Sample` (`Pathfinder`, `Laplace`, …) ESS
 and R̂ are not meaningful. Complex variables are left out: `stansummary` in
@@ -353,32 +360,73 @@ function stan_summary(r::StanResult; percentiles = nothing, sig_figs = nothing,
         print::Bool = false)
     r.method isa Union{Diagnose,LogProb,Optimize} && throw(ArgumentError(
         "stansummary needs draws; method=$(method_name(r)) has none"))
-    exe = joinpath(r.model.cmdstan_home, "bin", Sys.iswindows() ? "stansummary.exe" : "stansummary")
-    files = summary_inputs(r)
+    run_stansummary(r.model.cmdstan_home, r.output_files, run_base(r);
+                    percentiles, sig_figs, print)
+end
+
+stan_summary(file::AbstractString; kwargs...) = stan_summary([file]; kwargs...)
+
+function stan_summary(files::AbstractVector{<:AbstractString}; percentiles = nothing,
+        sig_figs = nothing, print::Bool = false)
+    isempty(files) && throw(ArgumentError("stan_summary: no files given"))
+    for f in files
+        isfile(f) || throw(ArgumentError("stan_summary: file not found: $f"))
+        method = csv_method(f)
+        method in ("diagnose", "log_prob", "optimize") && throw(ArgumentError(
+            "stansummary needs draws; $f is a method=$method output"))
+    end
+    home = cmdstan_home()
+    check_cmdstan_version(home)
+    run_stansummary(home, String.(abspath.(files)), joinpath(mktempdir(), "stan");
+                    percentiles, sig_figs, print)
+end
+
+# The `method = …` line of a CmdStan CSV header ("" if there is none).
+function csv_method(file)
+    for line in eachline(file)
+        startswith(line, '#') || break
+        m = match(r"^#\s*method = ([a-z_]+)", line)
+        m === nothing || return String(m[1])
+    end
+    ""
+end
+
+# Run bin/stansummary on `files`; its CSV and any temporary inputs are
+# written next to `base` (`<base>_summary.csv`).
+function run_stansummary(home, files, base; percentiles = nothing, sig_figs = nothing,
+        print::Bool = false)
+    exe = joinpath(home, "bin", Sys.iswindows() ? "stansummary.exe" : "stansummary")
+    inputs = summary_inputs(files, base)
     opts = String[]
     percentiles === nothing || push!(opts, "--percentiles=" * join(percentiles, ","))
     sig_figs === nothing || push!(opts, "--sig_figs=$sig_figs")
-    out = run_base(r) * "_summary.csv"
+    out = base * "_summary.csv"
     rm(out; force = true)
     err = IOBuffer()
     report = IOBuffer()
-    ok = success(pipeline(ignorestatus(`$exe $opts --csv_filename=$out $files`);
+    ok = success(pipeline(ignorestatus(`$exe $opts --csv_filename=$out $inputs`);
                           stdout = report, stderr = err))
     ok || error("stansummary failed:\n" * String(take!(err)))
     print && Base.print(String(take!(report)))
     read_summary_csv(out)
 end
 
+# The column header of a CmdStan CSV: its first line that is not a comment.
+function csv_header(file)
+    for line in eachline(file)
+        startswith(line, '#') || isempty(strip(line)) || return split(line, ',')
+    end
+    String[]
+end
+
 # stansummary 2.40 hangs on complex columns: give it copies without them.
-function summary_inputs(r::StanResult)
-    csvs = stan_csvs(r)
-    any(v -> v.kind === :complex, csvs[1].variables) || return [c.file for c in csvs]
-    drop = Set(Iterators.flatten(v.cols for v in csvs[1].variables if v.kind === :complex))
-    map(enumerate(csvs)) do (i, c)
-        src = r.output_files[i]
-        dst = run_base(r) * "_summary_input_$i.csv"
+function summary_inputs(files, base)
+    vars = parse_variables(csv_header(files[1]))
+    any(v -> v.kind === :complex, vars) || return files
+    drop = Set(Iterators.flatten(v.cols for v in vars if v.kind === :complex))
+    map(enumerate(files)) do (i, src)
+        dst = base * "_summary_input_$i.csv"
         open(dst, "w") do io
-            header_done = false
             for line in eachline(src)
                 if startswith(line, '#') || isempty(strip(line))
                     println(io, line)

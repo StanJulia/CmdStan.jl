@@ -531,7 +531,19 @@ end
     i = findfirst(==("M[2,1]"), ss.name)
     @test i !== nothing && ss.Mean[i] == 3.0 && "M[1,2]" in ss.name
 
+    # The same CSVs as plain files, copied elsewhere (as from an earlier session,
+    # CmdStanPy or cmdstanr): the same summary, complex columns left out too.
+    elsewhere = mktempdir()
+    files = [cp(f, joinpath(elsewhere, "chain_$i.csv")) for (i, f) in enumerate(s.output_files)]
+    sf = stan_summary(files)
+    @test keys(sf) == keys(ss) && all(k -> isequal(sf[k], ss[k]), keys(ss))
+    @test length(stan_summary(files[1]).name) == length(ss.name)
+    @test stan_summary(files; percentiles = [10, 90]) |> keys |> k -> (Symbol("10%") in k)
+    @test_throws ArgumentError stan_summary(joinpath(elsewhere, "missing.csv"))
+    @test_throws ArgumentError stan_summary(String[])
+
     o = stan(m, Optimize(); data)
+    @test_throws ArgumentError stan_summary(o.output_files)   # no draws
     @test stan_variable(o, :theta) isa Float64 && 0.3 < stan_variable(o, :theta) < 0.7
     @test stan_variable(o, :M) == [1 2; 3 4]
     @test stan_variable(o, :yr) isa Int
