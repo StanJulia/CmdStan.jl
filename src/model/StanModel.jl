@@ -178,7 +178,11 @@ function compile!(m::StanModel; force::Bool = false)
     flags = stanc_flags(m; paths = make_include_paths(m))
     isempty(flags) || (cmd = addenv(cmd, "STANCFLAGS" => join(flags, " ")))
     err = IOBuffer()
+    @debug "Building model `$(m.name)`" cmd
+    t0 = time()
     ok = success(pipeline(ignorestatus(cmd); stdout = devnull, stderr = err))
+    secs = round(time() - t0; digits = 1)
+    @debug "Built model `$(m.name)`" ok secs
     ok || throw(StanModelError(m.name, String(take!(err))))
     write(key_file(m), key)
     if m.cache
@@ -227,6 +231,7 @@ type error, before the slower C++ build starts.
 function stanc_info(m::StanModel)
     out, err = IOBuffer(), IOBuffer()
     cmd = `$(stanc_path(m.cmdstan_home)) --info $(stanc_flags(m)) $(stan_file(m))`
+    @debug "stanc --info for `$(m.name)`" cmd
     ok = success(pipeline(ignorestatus(cmd); stdout = out, stderr = err))
     ok || throw(StanModelError(m.name, String(take!(err))))
     convert(Dict{String,Any}, JSON.parse(String(take!(out)); dicttype = Dict{String,Any}))

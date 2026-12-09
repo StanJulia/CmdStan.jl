@@ -404,6 +404,7 @@ function run_stansummary(home, files, base; percentiles = nothing, sig_figs = no
     rm(out; force = true)
     err = IOBuffer()
     report = IOBuffer()
+    @debug "Running stansummary" inputs
     ok = success(pipeline(ignorestatus(`$exe $opts --csv_filename=$out $inputs`);
                           stdout = report, stderr = err))
     ok || error("stansummary failed:\n" * String(take!(err)))

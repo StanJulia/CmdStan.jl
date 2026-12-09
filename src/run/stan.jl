@@ -113,12 +113,16 @@ function stan(model::StanModel, method::StanMethod = Sample();
     job = StanRun(model, method, run_id)
     for (i, cmd) in enumerate(cmds)
         prefix = procs_mode ? "chain $i: " : ""
+        @debug "Starting $(method_name(method)) run $run_id of `$(model.name)`" cmd
         start_logged!(job, cmd, logs[i], show_logging, prefix)
     end
     # The per-chain logs now hold the run number; drop the placeholder.
     procs_mode && rm(base * ".log"; force = true)
     job.task = @async begin
+        t0 = time()
         foreach(wait, job.procs)
+        codes, secs = map(returncode, job.procs), round(time() - t0; digits = 1)
+        @debug "Finished $(method_name(method)) run $run_id of `$(model.name)`" codes secs
         foreach(wait, job.log_tasks)
         result = StanResult(model, method, run_id, procs_mode ? :processes : :cmdstan,
             cmds, map(returncode, job.procs),

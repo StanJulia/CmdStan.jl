@@ -75,6 +75,7 @@ function cmdstan_arguments(model::StanModel)
     key = (realpath(home), cmdstan_version(home))
     lock(ARGUMENT_TREES_LOCK) do
         get!(ARGUMENT_TREES, key) do
+            @debug "Reading help-all" model.exec_path
             parse_help_all(read(ignorestatus(`$(model.exec_path) help-all`), String))
         end
     end
