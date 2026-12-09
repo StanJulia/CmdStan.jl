@@ -350,7 +350,7 @@ Settled:
 | Extensions | DataFrames, MCMCChains, InferenceObjects. AxisKeys and MonteCarloMeasurements dropped |
 | `quap` | Optimize (`jacobian = false`) + Laplace, no Distributions dependency |
 | Name clash | `metadata` → `stan_metadata` (DataFrames exports `metadata`) |
-| v10 compatibility | separate package `CmdstanJCompatibilityLayer`, one package for all v10 packages |
+| v10 compatibility | separate package `CmdstanJCompatibilityLayer`, one package for all v10 packages; kept unregistered on GitHub (2026-12-09), the migration guide is the main path |
 | Per-chain data | rejected with an `ArgumentError` (v10 took `data = [d1, d2, …]`): chains fit to different data would be pooled as one posterior; use one `stan` call per data set. The compat layer may emulate v10 with separate runs |
 | v10 `diagnose(sm)` | `sampler_diagnostics(fit; print = false)`: `bin/diagnose`'s checks as values (per-chain divergences, tree depth hits, E-BFMI; R̂ and ESS flags; `ok`), with CmdStan's thresholds as keywords; `print = true` shows `bin/diagnose`'s report. Not named `diagnose`, to keep it apart from the `Diagnose` method |
 | Examples | separate package `CmdstanJExamples`; unchanged v10 scripts are the compat layer's tests; v10 input cases are CmdstanJ tests |
