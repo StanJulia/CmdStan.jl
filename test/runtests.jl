@@ -351,6 +351,9 @@ end
     ss = stan_summary(s)
     @test ss.name[1] == "lp__" && "theta" in ss.name && !any(startswith("z"), ss.name)
     @test :R_hat in keys(ss)
+    # Quoted names with commas (matrices) stay whole, and values stay aligned
+    i = findfirst(==("M[2,1]"), ss.name)
+    @test i !== nothing && ss.Mean[i] == 3.0 && "M[1,2]" in ss.name
 
     o = stan(m, Optimize(); data)
     @test stan_variable(o, :theta) isa Float64 && 0.3 < stan_variable(o, :theta) < 0.7

@@ -19,7 +19,7 @@ StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
 | 5 migration and release | **in progress**: compatibility package started, examples ported, v10 input cases in tests | |
 | 6 later / optional | open | |
 
-256 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
+257 tests pass against CmdStan 2.40.0 (macOS). The end-to-end tests are
 skipped when CmdStan is not found. Known issues are collected in section 7.
 
 ---
@@ -224,6 +224,9 @@ Notes from phase 2:
   (`print = true` also shows its report). CmdStan 2.40's `stansummary` hangs
   on complex columns, so they are removed from copies it reads.
 * **Fixed (phase 1):** a relative `tmpdir` broke compilation.
+* **Fixed (2026-12-09):** `stan_summary` split `stansummary`'s CSV on every
+  comma, so quoted matrix names (`"M[1,2]"`) were cut and their values
+  shifted one column. Fields are now split honoring quotes.
 * **NamedTuples (core):** `stan_variables(r; by_chain, include_internals)`
   covers v10's `:namedtuple` and `:permuted_namedtuples` (a separate
   `namedtuple` function was dropped: NamedTupleTools exports that name). Integer `__`

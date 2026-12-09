@@ -391,14 +391,33 @@ end
 
 function read_summary_csv(file)
     lines = filter(l -> !startswith(l, '#') && !isempty(strip(l)), readlines(file))
-    header = [strip(h, '"') for h in split(lines[1], ',')]
-    rows = [split(l, ',') for l in lines[2:end]]
+    header = csv_fields(lines[1])
+    rows = [csv_fields(l) for l in lines[2:end]]
     keys = Tuple(Symbol(h == "" ? "name" : h) for h in header)
     cols = map(eachindex(header)) do j
-        j == 1 ? [String(strip(r[1], '"')) for r in rows] :
-                 [something(tryparse(Float64, strip(r[j], '"')), NaN) for r in rows]
+        j == 1 ? [r[1] for r in rows] :
+                 [something(tryparse(Float64, r[j]), NaN) for r in rows]
     end
     NamedTuple{keys}(Tuple(cols))
+end
+
+# Split one CSV line, honoring double quotes: stansummary quotes names, and
+# matrix names contain commas ("M[1,2]").
+function csv_fields(line::AbstractString)
+    fields = String[]
+    buf = IOBuffer()
+    quoted = false
+    for c in line
+        if c == '"'
+            quoted = !quoted
+        elseif c == ',' && !quoted
+            push!(fields, String(take!(buf)))
+        else
+            write(buf, c)
+        end
+    end
+    push!(fields, String(take!(buf)))
+    fields
 end
 
 # --- implemented by package extensions ---------------------------------------------
