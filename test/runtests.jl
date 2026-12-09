@@ -126,14 +126,19 @@ end
     @test_throws ArgumentError S.method_args(Laplace(mode = (theta = 0.5,)))
 end
 
-@testset "Windows: CmdStan's TBB folder on PATH (no CmdStan needed)" begin
+@testset "Windows: PATH for CmdStan programs (no CmdStan needed)" begin
     c = `prog help-all`
-    @test S.with_tbb(c, "/cmdstan"; windows = false) === c
-    w = S.with_tbb(c, "/cmdstan"; windows = true)
+    @test S.cmdstan_cmd(c, "/cmdstan"; windows = false) === c
+    w = S.cmdstan_cmd(c, "/cmdstan"; windows = true, gxx = "/mingw64/bin/g++.exe",
+                      bindir = "/julia/bin", path = "/julia/bin;/x;/mingw64/bin;/y")
     path = only(filter(startswith("PATH="), w.env))
     tbb = joinpath("/cmdstan", "stan", "lib", "stan_math", "lib", "tbb")
-    @test startswith(path, "PATH=" * tbb * ";")
+    # MinGW first, then TBB; Julia's bin left out; nothing twice
+    @test path == "PATH=" * join(["/mingw64/bin", tbb, "/x", "/y"], ';')
     @test w.exec == c.exec
+    w2 = S.cmdstan_cmd(c, "/cmdstan"; windows = true, gxx = nothing,
+                       bindir = "/julia/bin", path = "/julia/bin/;/x")
+    @test only(filter(startswith("PATH="), w2.env)) == "PATH=" * join([tbb, "/x"], ';')
 end
 
 @testset "help-all parsing (no CmdStan needed)" begin

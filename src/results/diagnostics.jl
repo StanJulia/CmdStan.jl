@@ -110,7 +110,7 @@ diagnose_report(r::StanResult) = diagnose_report(r.model.cmdstan_home, r.output_
 function diagnose_report(home, files, base)
     exe = joinpath(home, "bin", Sys.iswindows() ? "diagnose.exe" : "diagnose")
     out = IOBuffer()
-    cmd = with_tbb(`$exe $(summary_inputs(files, base))`, home)
+    cmd = cmdstan_cmd(`$exe $(summary_inputs(files, base))`, home)
     run(pipeline(ignorestatus(cmd); stdout = out, stderr = out))
     String(take!(out))
 end

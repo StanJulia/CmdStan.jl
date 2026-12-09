@@ -37,5 +37,5 @@ function cmdline(model::StanModel, method::StanMethod;
     append!(args, kv(:profile_file, profile_file))
     append!(args, kvs(output, :refresh, :sig_figs, :save_cmdstan_config))
     append!(args, kv(:num_threads, num_threads))
-    with_tbb(`$(model.exec_path) $args`, model.cmdstan_home)
+    cmdstan_cmd(`$(model.exec_path) $args`, model.cmdstan_home)
 end

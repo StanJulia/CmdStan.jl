@@ -206,7 +206,7 @@ function build_info(m::StanModel)
     m.build === nothing || return m.build
     isfile(m.exec_path) || compile!(m)
     d = Dict{String,String}()
-    for line in eachline(with_tbb(`$(m.exec_path) info`, m.cmdstan_home))
+    for line in eachline(cmdstan_cmd(`$(m.exec_path) info`, m.cmdstan_home))
         k, eq, v = partition_eq(line)
         eq && (d[k] = v)
     end

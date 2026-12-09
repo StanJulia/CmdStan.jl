@@ -65,19 +65,30 @@ end
 make_command() = Sys.iswindows() ? "mingw32-make" : "make"
 
 """
-    with_tbb(cmd::Cmd, home; windows = Sys.iswindows()) -> Cmd
+    cmdstan_cmd(cmd::Cmd, home; windows = Sys.iswindows(), gxx = Sys.which("g++"),
+                bindir = Sys.BINDIR, path = get(ENV, "PATH", "")) -> Cmd
 
-`cmd` (a model executable or one of CmdStan's tools) set up to find CmdStan's
-TBB library. On Windows the programs load `tbb.dll`, which is not next to them:
-without CmdStan's TBB folder on `PATH`, Windows shows a "DLL not found" dialog
-and the program waits for it (forever, without a desktop, as on CI). CmdStan's
-install guide and CmdStanPy add the folder to `PATH` the same way. Elsewhere
-`cmd` is returned unchanged (the programs carry the library's path).
+`cmd` (a model executable or one of CmdStan's tools) with a `PATH` under which
+it loads the right DLLs. Elsewhere than on Windows `cmd` is returned unchanged.
+
+On Windows the programs load `libwinpthread-1.dll` from the MinGW toolchain
+that built them, and `tbb.dll` from CmdStan. Julia's own `bin` folder, which
+comes first on `PATH` in Julia's environment, has another
+`libwinpthread-1.dll`: started from Julia with that one, a model waits forever
+(found on GitHub's Windows runners; from a shell it runs). So the folder of
+the `g++` that builds the models goes first, then CmdStan's TBB folder (as
+CmdStan's build asks), and Julia's `bin` folder is left out.
 """
-function with_tbb(cmd::Cmd, home::AbstractString; windows::Bool = Sys.iswindows())
+function cmdstan_cmd(cmd::Cmd, home::AbstractString; windows::Bool = Sys.iswindows(),
+        gxx = Sys.which("g++"), bindir::AbstractString = Sys.BINDIR,
+        path::AbstractString = get(ENV, "PATH", ""))
     windows || return cmd
     isempty(home) && (home = cmdstan_home())
-    tbb = joinpath(home, "stan", "lib", "stan_math", "lib", "tbb")
-    path = get(ENV, "PATH", "")
-    addenv(cmd, "PATH" => isempty(path) ? tbb : tbb * ";" * path)
+    key(d) = lowercase(rstrip(normpath(d), ['\\', '/']))
+    front = String[]
+    gxx === nothing || push!(front, dirname(gxx))
+    push!(front, joinpath(home, "stan", "lib", "stan_math", "lib", "tbb"))
+    rest = filter(d -> !isempty(d) && key(d) != key(bindir) && !(key(d) in key.(front)),
+                  split(path, ';'))
+    addenv(cmd, "PATH" => join(vcat(front, rest), ';'))
 end
