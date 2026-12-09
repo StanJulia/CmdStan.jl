@@ -15,6 +15,13 @@ To add a method, define a subtype plus:
 """
 abstract type StanMethod end
 
+"""
+    method_name(method) -> String
+    method_name(result::StanResult) -> String
+
+CmdStan's name for a method (`"sample"`, `"optimize"`, …), as in
+`method=<name>` and the output file names.
+"""
 method_name(m::StanMethod) = error("method_name not implemented for $(typeof(m))")
 method_args(m::StanMethod) = error("method_args not implemented for $(typeof(m))")
 

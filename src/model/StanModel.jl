@@ -138,8 +138,8 @@ stanc_path(home = cmdstan_home()) =
 
 Check the program with `stanc --info`, then build the executable with CmdStan's
 makefile. Skips the build when the executable in `m.tmpdir` was built from the
-same program and options (its build key, see [`cache_key`](@ref), is stored next
-to it as `<exec>.buildkey`) or, with `m.cache`, when the same program was built
+same program and options (its build key, the cache key, is stored next to it
+as `<exec>.buildkey`) or, with `m.cache`, when the same program was built
 before. `force = true` always rebuilds.
 """
 function compile!(m::StanModel; force::Bool = false)
