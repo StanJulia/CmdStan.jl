@@ -16,7 +16,7 @@ StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
 | 2 running | ✅ done; Windows not working yet (see phase 5, CI) | `71b0fee` |
 | 3 reading results | ✅ done | `230037d` |
 | 4 method chaining, `quap` | ✅ done | `5cdc988` |
-| 5 migration and release | **in progress**: compatibility layer done (groups 1–7), examples ported, v10 input cases in tests; CI (Linux, macOS) and docs site done; open: Windows, registration (with a first release tag), PosteriorDB regression set | |
+| 5 migration and release | **in progress**: compatibility layer done (groups 1–7), examples ported, v10 input cases in tests; CI (Linux, macOS) and docs site done; PosteriorDB regression set (small set) done; open: Windows, registration (with a first release tag) | |
 | 6 later / optional | ✅ `help-all` checks, `stansummary`/`diagnose` on CSV files; BridgeStan disabled | |
 
 436 tests pass against CmdStan 2.40.0, on macOS locally and on Linux (Julia 1
@@ -337,7 +337,17 @@ Notes from phase 2:
   * Two v10 example bugs fixed in the port: `sr2_m14.6` declared
     `array[2] vector[500]` for `array[500] vector[2]` (it never ran; it was
     not in Stan.jl's test list), and `test_LKJ` left `sigma` unbounded.
-  * Still open: a PosteriorDB regression set across all methods.
+  * ✅ PosteriorDB regression set (2026-12-09), `test/posteriordb` (own
+    project, not part of `Pkg.test()`): real models through every method.
+    Each CSV value is checked at its place in `stan_variables`, variables
+    have their declared dimensions, the readers agree with `stansummary`,
+    Sample means are within 5 MCSE of PosteriorDB's reference draws, GQ copies
+    the parameters exactly, LogProb equals `lp__` up to a constant, Diagnose's
+    gradient errors are small relative to the gradients. The small set (14
+    posteriors, 12 with reference draws, ~760 checks) runs weekly in the
+    PosteriorDB workflow; `POSTERIORDB_SET=full` takes every posterior with
+    reference draws. No stored expected values. Found no reading errors;
+    found three CmdStan behaviours, in section 7.
 * **License** ✅ (2026-12-09): MIT, `LICENSE.md` in all three repos, as
   Stan.jl's (copyright 2018-2026 StanJulia, since code was carried over).
 * **Documentation** ✅ (2026-12-09): Documenter site from `docs/src`
@@ -439,7 +449,9 @@ Open:
 * **Result-reading correctness** (array/tuple/complex reshaping). StanIO's
   code was rewritten, not reused, so it has less field use. Unit tests cover
   arrays, matrices, complex and (nested, arrayed) tuples. The PosteriorDB
-  regression set in phase 5 should widen this.
+  regression set (phase 5) checks every value of real models' results, for
+  every method; it does not cover complex numbers or tuples, which no
+  PosteriorDB model uses.
 * **Untested platforms.** CI covers Linux and macOS with CmdStan 2.40;
   Windows is not working yet.
 
@@ -456,6 +468,19 @@ Open:
 * `help-all` (CmdStan 2.40) states the wrong valid values for 7 arguments
   (see phase 6); `VALID_OVERRIDES` holds the real rules. Worth reporting
   upstream.
+* Draws read back by GQ and LogProb are rounded to CmdStan's 8 significant
+  digits, and Stan's constraint checks (simplex sums, unit-vector rows of
+  Cholesky correlation factors, tolerance ~1e-8) can then fail: seen with
+  CmdStan's own standalone GQ on `dogs_nonhierarchical` and with LogProb on
+  `normal_mixture_k` (PosteriorDB). Saving the fit with
+  `OutputSettings(sig_figs = 18)` avoids it. Not handled by CmdstanJ yet.
+* `stansummary` (CmdStan 2.40) gives NaN for every statistic of a column
+  with a subnormal draw (below ~2.2e-308), e.g. softmax outputs; CmdstanJ's
+  own readers are right. Worth reporting upstream.
+* `Diagnose` runs exit with 1 when a gradient's absolute error is above
+  `error` (1e-6), which large gradients reach by rounding alone, so
+  `stan(m, Diagnose())` throws `StanRunError`; the table needs
+  `throw_on_error = false`. Not in the Diagnose docs yet.
 * InferenceObjects 0.4.17 overflows the stack on complex arrays; the
   extension splits them into `_real`/`_imag`.
 * `check_data` checks names, dimensions and int-ness, not sizes or bounds

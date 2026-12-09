@@ -1,0 +1,60 @@
+name: PosteriorDB
+
+# The PosteriorDB regression set (test/posteriordb): real Stan models through
+# every CmdStan method. Weekly with the small set; by hand with any set:
+# "small", "full" (every posterior with reference draws; hours) or a
+# comma-separated list of posterior names.
+
+on:
+  schedule:
+    - cron: '0 5 * * 1'          # Mondays 05:00 UTC
+  workflow_dispatch:
+    inputs:
+      set:
+        description: 'small, full, or comma-separated posterior names'
+        default: small
+        required: true
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  posteriordb:
+    name: PosteriorDB (${{ inputs.set || 'small' }}) - CmdStan 2.40.0
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.set == 'full' && 360 || 60 }}
+    env:
+      CMDSTAN: ${{ github.workspace }}/.cmdstan/cmdstan-2.40.0
+      POSTERIORDB_SET: ${{ inputs.set || 'small' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # The same CmdStan cache as the CI workflow.
+      - name: Restore CmdStan
+        id: cache-cmdstan
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.CMDSTAN }}
+          key: cmdstan-2.40.0-${{ runner.os }}-${{ runner.arch }}-v1
+      - name: Build CmdStan
+        if: steps.cache-cmdstan.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .cmdstan && cd .cmdstan
+          curl -fsSL "https://github.com/stan-dev/cmdstan/releases/download/v2.40.0/cmdstan-2.40.0.tar.gz" | tar xz
+          cd cmdstan-2.40.0 && make -j4 build
+      - name: Save CmdStan
+        if: steps.cache-cmdstan.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.CMDSTAN }}
+          key: ${{ steps.cache-cmdstan.outputs.cache-primary-key }}
+
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v2
+      - name: Install the set's packages
+        run: julia --project=test/posteriordb -e 'using Pkg; Pkg.instantiate()'
+      - name: Run the set
+        run: julia --project=test/posteriordb test/posteriordb/runtests.jl

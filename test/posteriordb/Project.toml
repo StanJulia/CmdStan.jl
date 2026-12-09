@@ -1,0 +1,12 @@
+[deps]
+CmdstanJ = "0832ab64-aa0c-4b62-b9e6-ede8605b2ada"
+PosteriorDB = "1c4bc282-d2f5-44f9-b6d1-8c4424a23ad4"
+Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[sources]
+CmdstanJ = {path = "../.."}
+
+[compat]
+PosteriorDB = "0.7"
+julia = "1.11"
