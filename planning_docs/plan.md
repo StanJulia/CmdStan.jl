@@ -379,10 +379,26 @@ Notes from phase 2:
   workflows now run it too (Julia 1). On Windows CmdstanJ's tests take
   about 6½ minutes and the 86 example checks about 9.
   Julia minimum stays 1.10, the LTS (decided 2026-12-09).
-* Register **CmdstanJ** in the General registry as a new package. Expect
-  manual review: AutoMerge's name-similarity check will likely flag it against
-  the old, deprecated CmdStan.jl, so the registration PR should say how the two
-  relate (same organization; CmdstanJ replaces Stan.jl v10, not CmdStan.jl).
+* Register **CmdstanJ** in the General registry as a new package. Checked
+  with AutoMerge itself (2026-12-10): every new-package rule passes except
+  the name check, which flags `CmdStan` (StanJulia, 6.6.0: Damerau-Levenshtein
+  distance 1 lowercased) and needs a registry maintainer's label
+  "Override AutoMerge: name similarity is okay"; the registration should say
+  how the two relate (CmdstanJ replaces Stan.jl v10; CmdStan.jl and Stan.jl
+  are under StanJulia, CmdstanJ in its own organization). The repository URL
+  rule (`/CmdstanJ.jl.git`) is met since the rename. Steps:
+  * ✅ TagBot workflow (`.github/workflows/TagBot.yml`, TagBot's example.yml,
+    v1.26.2): tags `v0.1.0` after registration, which deploys the docs'
+    `stable` version.
+  * Repository settings (owner): Actions' workflow permissions to "Read and
+    write" (they are read-only); an SSH deploy key with write access, its
+    private key as the secret `DOCUMENTER_KEY`, so TagBot's tag starts the
+    Documentation workflow.
+  * Install the JuliaRegistrator GitHub app on the CmdstanJ organization.
+  * Register with `@JuliaRegistrator register` on a commit that does not
+    change `.github/workflows/` (GitHub blocks tags and releases from
+    `GITHUB_TOKEN` on such commits), with release notes and the name
+    explanation.
 * **Skipped for now** (2026-12-09): freeze Stan.jl v10 and its sub-packages
   (StanSample, StanOptimize, …): bug fixes only, and their READMEs point to
   CmdstanJ. Those repos are not changed in this phase.
