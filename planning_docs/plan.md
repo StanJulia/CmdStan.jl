@@ -13,10 +13,10 @@ StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
 |---|---|---|
 | 0 skeleton | ✅ done | `5b16a7b` |
 | 1 model and compilation | ✅ done | `7081064` |
-| 2 running | ✅ done; Windows not working yet (see phase 5, CI) | `71b0fee` |
+| 2 running | ✅ done (Windows since 2026-12-10) | `71b0fee` |
 | 3 reading results | ✅ done | `230037d` |
 | 4 method chaining, `quap` | ✅ done | `5cdc988` |
-| 5 migration and release | **in progress**: compatibility layer done (groups 1–7), examples ported, v10 input cases in tests; CI (Linux, macOS) and docs site done; PosteriorDB regression set (small set) done; open: Windows, registration (with a first release tag) | |
+| 5 migration and release | **in progress**: compatibility layer done (groups 1–7), examples ported, v10 input cases in tests; CI (Linux, macOS, Windows) and docs site done; PosteriorDB regression set done; open: registration (with a first release tag) | |
 | 6 later / optional | ✅ `help-all` checks, `stansummary`/`diagnose` on CSV files; BridgeStan disabled | |
 
 436 tests pass against CmdStan 2.40.0, on macOS locally and on Linux (Julia 1
@@ -167,7 +167,7 @@ folder); it is made absolute.
 Not done, by choice: the data check does not look at sizes (`N` vs
 `length(y)`) or bounds: CmdStan reports those itself.
 
-### Phase 2: running ✅ (done, except Windows)
+### Phase 2: running ✅
 * **Unique output names per run.** Each `stan` call claims the next run
   number for `<model>_<method>` in `tmpdir` (under a lock, so concurrent async
   runs never collide). Files are `<model>_<method>_run<k>[_<chain>].csv`.
@@ -194,9 +194,17 @@ Not done, by choice: the data check does not look at sizes (`N` vs
 * **Async:** `stan(...; async = true)` returns a `StanRun`. `fetch` gives the
   result, `kill` cancels every process (`result.cancelled`), and `istaskdone`
   works too.
-* **Not done: Windows.** On GitHub's Windows runner CmdStan builds with
-  `mingw32-make`, but the test step ran for over an hour without finishing
-  (2026-12-09); the cause is not known yet, and Windows is out of CI.
+* **Windows** ✅ (2026-12-10). On GitHub's Windows runner every model started
+  from Julia waited forever, while the same model ran from a shell. Julia's
+  `bin` folder is first on `PATH` in Julia's environment and has its own
+  `libwinpthread-1.dll`; models built by MinGW load that one and hang
+  (CmdStan's TBB folder, which its build asks for on `PATH`, was not the
+  cause). `cmdstan_cmd` starts every CmdStan program (model runs, `info`,
+  `help-all`, `stansummary`, `diagnose`) with the folder of the `g++` that
+  builds the models first on `PATH`, then CmdStan's TBB folder, and without
+  Julia's `bin` folder. Found with probes on the runner (debug messages,
+  `JULIA_DEBUG=CmdstanJ`, show each build and run with its time). The
+  tests pass on Windows in about 6½ minutes.
 * **Spaces in paths** (2026-12-09): CmdStan's makefile splits paths at
   spaces. A `tmpdir` or model name with a space is refused with an
   `ArgumentError` (it used to fail as "stanc: too many arguments"). An
@@ -367,8 +375,8 @@ Notes from phase 2:
   1.11, weekly too, against CmdstanJ's main). It found two real bugs: SHA's
   compat bound made CmdstanJ uninstallable on Julia 1.10/1.11, and the
   Examples runner wrote its logs to folders that do not exist on Windows.
-  **Windows is left out for now**: CmdStan builds there (`mingw32-make`),
-  but CmdstanJ's test step ran for over an hour without finishing.
+  **Windows** was left out until 2026-12-10 (see phase 2): CmdstanJ's CI
+  now runs it too (Julia 1).
   Julia minimum stays 1.10, the LTS (decided 2026-12-09).
 * Register **CmdstanJ** in the General registry as a new package. Expect
   manual review: AutoMerge's name-similarity check will likely flag it against
@@ -455,13 +463,12 @@ Open:
   regression set (phase 5) checks every value of real models' results, for
   every method; it does not cover complex numbers or tuples, which no
   PosteriorDB model uses.
-* **Untested platforms.** CI covers Linux and macOS with CmdStan 2.40;
-  Windows is not working yet.
+* **Platforms.** CI covers Linux, macOS and Windows with CmdStan 2.40.
+  Windows with Rtools or another MinGW than CmdStan's usual one is not
+  tested.
 
 ## 7. Known issues and follow-ups
 
-* Windows: CmdStan builds on CI, but the tests did not finish in over an
-  hour; left out of CI until the cause is known (phase 5).
 * A cached executable keeps the path of the `.stan` file it was built from,
   so CmdStan's messages can name a file in an older `tmpdir`.
 * CmdStan writes `profile.csv` into the current directory for programs with
