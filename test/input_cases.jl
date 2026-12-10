@@ -1,7 +1,7 @@
 # Input cases from Stan.jl v10's Examples-Test-Cases: the ways data and inits
 # can be given. Included from runtests.jl when CmdStan is available.
 
-@testset "input cases from Stan.jl v10" begin
+@group "input cases from Stan.jl v10" begin
     bern = StanModel("bern_inputs", """
     data { int<lower=1> N; array[N] int<lower=0,upper=1> y; }
     parameters { real<lower=0,upper=1> theta; }

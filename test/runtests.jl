@@ -4,9 +4,22 @@ using DataFrames, MCMCChains, InferenceObjects
 const S = CmdStanJ
 args(m) = S.method_args(m)
 
+# Pkg.test shows nothing until the summary at the end, so each group of tests
+# prints a line as it starts, with the time since the start. For every model
+# build and CmdStan run, set JULIA_DEBUG=CmdStanJ.
+const test_start = time()
+println("[  0s] compiling the tests")
+macro group(name, body)
+    esc(quote
+        println("[", lpad(round(Int, time() - test_start), 3), "s] ", $name)
+        flush(stdout)
+        @testset $name $body
+    end)
+end
+
 @testset "CmdStanJ" begin
 
-@testset "method arguments (no CmdStan needed)" begin
+@group "method arguments (no CmdStan needed)" begin
     @test args(Sample()) == String[]
     @test args(Sample(num_samples = 500, delta = 0.9)) ==
         ["num_samples=500", "adapt", "delta=0.9"]
@@ -34,7 +47,7 @@ args(m) = S.method_args(m)
     @test args(Diagnose(epsilon = 1e-6)) == ["test=gradient", "epsilon=1.0e-6"]
 end
 
-@testset "cmdline (no CmdStan needed)" begin
+@group "cmdline (no CmdStan needed)" begin
     m = StanModel("dummy", "parameters { real x; } model { x ~ normal(0, 1); }";
                   compile = false)
     c = cmdline(m, Sample(num_samples = 10); num_chains = 4, seed = 1,
@@ -46,7 +59,7 @@ end
     @test_throws ArgumentError cmdline(m, Optimize(); num_chains = 4)
 end
 
-@testset "model options and data checks (no CmdStan needed)" begin
+@group "model options and data checks (no CmdStan needed)" begin
     m = StanModel("dummy", "parameters { real x; } model { x ~ normal(0, 1); }";
                   compile = false, stanc_options = ["--O1"],
                   cpp_options = Dict(:STAN_THREADS => true), include_paths = ["inc"])
@@ -90,7 +103,7 @@ end
     @test S.check_cmdstan_version(mktempdir()) === nothing     # version unknown: let it try
 end
 
-@testset "CSV header parsing (no CmdStan needed)" begin
+@group "CSV header parsing (no CmdStan needed)" begin
     hdr = ["lp__", "theta", "b.1", "b.2", "z.real", "z.imag",
            "w.1.real", "w.1.imag", "w.2.real", "w.2.imag",
            "t:1", "t:2.1", "t:2.2", "M.1.1", "M.2.1", "M.1.2", "M.2.2",
@@ -116,7 +129,7 @@ end
     @test S.extract(byname["n"], data)[2] == (21.0, (22.0, 23.0))
 end
 
-@testset "Stan JSON layout (no CmdStan needed)" begin
+@group "Stan JSON layout (no CmdStan needed)" begin
     j = S.stan_json((M = [1 2 3; 4 5 6], z = 1 + 2im, t = (1, [1 2; 3 4]), b = true,
                      A = reshape(1:8, 2, 2, 2), v = [1.0, 2.0]))
     @test j["M"] == [[1, 2, 3], [4, 5, 6]]           # rows, not columns
@@ -126,7 +139,7 @@ end
     @test_throws ArgumentError S.method_args(Laplace(mode = (theta = 0.5,)))
 end
 
-@testset "Windows: PATH for CmdStan programs (no CmdStan needed)" begin
+@group "Windows: PATH for CmdStan programs (no CmdStan needed)" begin
     c = `prog help-all`
     @test S.cmdstan_cmd(c, "/cmdstan"; windows = false) === c
     w = S.cmdstan_cmd(c, "/cmdstan"; windows = true, gxx = "/mingw64/bin/g++.exe",
@@ -141,7 +154,7 @@ end
     @test only(filter(startswith("PATH="), w2.env)) == "PATH=" * join([tbb, "/x"], ';')
 end
 
-@testset "help-all parsing (no CmdStan needed)" begin
+@group "help-all parsing (no CmdStan needed)" begin
     text = """
       method=<list element>
         Analysis method
@@ -189,7 +202,7 @@ if isempty(home) || !isdir(home)
     get(ENV, "CI", "false") == "true" && error("CmdStan not found on CI (set ENV[\"CMDSTAN\"])")
     @info "CmdStan not found: skipping end-to-end tests"
 else
-@testset "CmdStan's argument tree (help-all) and the method structs" begin
+@group "CmdStan's argument tree (help-all) and the method structs" begin
     m = StanModel("argtree", "parameters { real a; } model { a ~ normal(0, 1); }")
     tree = cmdstan_arguments(m)
     @test length(tree) > 80 && all(a -> !isempty(a.type), tree)
@@ -291,7 +304,7 @@ else
     @test ncompared > 50
 end
 
-@testset "end-to-end, all methods on one model (CmdStan $(cmdstan_version()))" begin
+@group "end-to-end, all methods on one model (CmdStan $(cmdstan_version()))" begin
     src = """
     data { int<lower=0> N; array[N] int<lower=0,upper=1> y; }
     parameters { real<lower=0,upper=1> theta; }
@@ -324,7 +337,7 @@ end
     @test_throws ArgumentError stan(m, Sample(); data = (N = 2, y = [0.0, 1.0]))
 end
 
-@testset "compilation: files, includes, cache, errors" begin
+@group "compilation: files, includes, cache, errors" begin
     # A program that has never been built, so the first build is a cache miss.
     tag = string(rand(UInt64); base = 16)
     dir = mktempdir()
@@ -403,7 +416,7 @@ end
     @test err isa StanModelError && occursin("Syntax error", err.message)
 end
 
-@testset "running: run ids, chains, inits, logs, async, errors" begin
+@group "running: run ids, chains, inits, logs, async, errors" begin
     m = StanModel("bern2", """
     data { int<lower=0> N; array[N] int<lower=0,upper=1> y; }
     parameters { real<lower=0,upper=1> theta; }
@@ -464,7 +477,7 @@ end
     @test istaskdone(job)
 end
 
-@testset "reading results, all methods" begin
+@group "reading results, all methods" begin
     m = StanModel("rd", """
     data { int N; array[N] int y; }
     parameters { real<lower=0,upper=1> theta; vector[2] b; }
@@ -605,7 +618,7 @@ end
     @test_throws ArgumentError inferencedata(o)
 end
 
-@testset "method chaining and quap" begin
+@group "method chaining and quap" begin
     m = StanModel("chain", """
     data { int N; array[N] int y; matrix[2, 3] X; }
     parameters { real<lower=0,upper=1> theta; vector[2] b; }
@@ -691,7 +704,7 @@ end
     @test err === nothing || (err isa StanRunError && occursin("Hint", sprint(showerror, err)))
 end
 
-@testset "default chains: 4, in parallel" begin
+@group "default chains: 4, in parallel" begin
     src = "parameters { real y; } model { y ~ std_normal(); }"
     m = StanModel("chains_default", src)
     @test build_info(m)["STAN_THREADS"] == "true" && S.threaded(m)
@@ -719,7 +732,7 @@ end
     @test err isa ArgumentError && occursin("STAN_THREADS", sprint(showerror, err))
 end
 
-@testset "sampler_diagnostics agrees with bin/diagnose" begin
+@group "sampler_diagnostics agrees with bin/diagnose" begin
     funnel = StanModel("funnel", """
     parameters { real y; vector[9] x; }
     model { y ~ normal(0, 3); x ~ normal(0, exp(y / 2)); }
