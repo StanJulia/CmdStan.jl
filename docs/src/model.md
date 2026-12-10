@@ -2,7 +2,7 @@
 
 ## CmdStan
 
-CmdstanJ drives an installed [CmdStan](https://mc-stan.org/docs/cmdstan-guide/)
+CmdStanJ drives an installed [CmdStan](https://mc-stan.org/docs/cmdstan-guide/)
 (≥ 2.40). Tell it where CmdStan is with an environment variable, or for one
 session with `set_cmdstan_home!`:
 
@@ -53,7 +53,7 @@ OpenCL, MPI).
   example after `m.stanc_options = ["--O1"]`. `compile!(m; force = true)`
   always rebuilds.
 * CmdStan's makefile cannot handle spaces in paths: a `tmpdir` or model name
-  with a space is refused. Include folders with spaces work (CmdstanJ links
+  with a space is refused. Include folders with spaces work (CmdStanJ links
   to them from `tmpdir`).
 
 ### Data checks
@@ -102,7 +102,7 @@ stan(m, Sample(delta = 1.5); data)
 Ranges and choices (`metric = :dense_e`, `algorithm = :lbfgs`) are checked;
 files are left to CmdStan. Where `help-all` states a rule that CmdStan itself
 does not apply (for example it says `0 < num_samples`, but 0 is accepted),
-CmdstanJ follows CmdStan.
+CmdStanJ follows CmdStan.
 
 ### Files
 

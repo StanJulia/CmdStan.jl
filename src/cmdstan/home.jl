@@ -25,9 +25,9 @@ set_cmdstan_home!(path::AbstractString) = (_CMDSTAN_HOME[] = String(path))
 """
     MIN_CMDSTAN
 
-The oldest CmdStan that CmdstanJ supports (and is tested with): 2.40.
+The oldest CmdStan that CmdStanJ supports (and is tested with): 2.40.
 
-Older versions lack features CmdstanJ relies on, e.g. per-chain file lists for
+Older versions lack features CmdStanJ relies on, e.g. per-chain file lists for
 `generate_quantities` (2.37), rank-normalized ESS and R̂ in `stansummary`
 (2.36) and correct unconstrained `log_prob` input (2.39).
 """
@@ -56,7 +56,7 @@ Throw an `ErrorException` if the CmdStan at `home` is older than `need`.
 function check_cmdstan_version(home::AbstractString = cmdstan_home(), need::VersionNumber = MIN_CMDSTAN)
     v = cmdstan_version(home)
     v === nothing || v >= need || error(
-        "CmdstanJ needs CmdStan ≥ $need, but $home is CmdStan $v. Install a newer " *
+        "CmdStanJ needs CmdStan ≥ $need, but $home is CmdStan $v. Install a newer " *
         "release (https://github.com/stan-dev/cmdstan/releases) and point to it with " *
         "ENV[\"CMDSTAN\"] or set_cmdstan_home!(path).")
     nothing

@@ -4,7 +4,7 @@
 `fixed_param` available.
 
 ```julia
-using CmdstanJ
+using CmdStanJ
 
 src = """
 data { int<lower=0> N; array[N] int<lower=0,upper=1> y; }
@@ -87,7 +87,7 @@ cmdline(m, Sample(delta = 0.95); num_chains = 4)
 
 ## Differences from StanSample.jl (v10)
 
-| v10 | CmdstanJ |
+| v10 | CmdStanJ |
 |---|---|
 | `sm = SampleModel(name, src)` | `m = StanModel(name, src)`, the same for every method |
 | `stan_sample(sm; data, num_warmups = 500)` | `stan(m, Sample(num_warmup = 500); data)` |

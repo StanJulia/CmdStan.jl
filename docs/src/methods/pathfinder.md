@@ -56,7 +56,7 @@ stan(m, Pathfinder(num_paths = 1, psis_resample = false); data)
 
 ## Differences from StanPathfinder.jl (v10)
 
-| v10 | CmdstanJ |
+| v10 | CmdStanJ |
 |---|---|
 | `pm = PathfinderModel(name, src)` | `m = StanModel(name, src)`, the same for every method |
 | `stan_pathfinder(pm; data)` | `stan(m, Pathfinder(); data)` |

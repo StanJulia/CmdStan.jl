@@ -5,7 +5,7 @@
 # * The organization does not allow deploy keys, so there is no `ssh` input.
 #   A tag pushed with GITHUB_TOKEN starts no workflows, so after a release
 #   start the docs build by hand (it deploys the docs' `stable` version):
-#     gh workflow run Documentation.yml -R CmdstanJ/CmdstanJ.jl --ref v0.1.0
+#     gh workflow run Documentation.yml -R CmdStanJ/CmdStanJ.jl --ref v0.1.0
 name: TagBot
 on:
   issue_comment:

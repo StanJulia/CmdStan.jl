@@ -2,33 +2,33 @@
 
 Stan.jl v10 split CmdStan's methods over separate packages (StanSample,
 StanOptimize, StanVariational, StanPathfinder, StanDiagnose, StanQuap, with
-StanBase underneath), each with its own model type. CmdstanJ is one package:
+StanBase underneath), each with its own model type. CmdStanJ is one package:
 one `StanModel`, and a method value per CmdStan method.
 
 There are two ways to move:
 
 * **Step by step:** replace `using StanSample` (or any other v10 package) by
-  `using CmdstanJCompatibilityLayer`. That package implements the v10 API
-  on top of CmdstanJ, so existing scripts and notebooks keep working, with
-  deprecation warnings pointing to the CmdstanJ calls below. It lives at
-  [github.com/CmdstanJ/CmdstanJCompatibilityLayer.jl](https://github.com/CmdstanJ/CmdstanJCompatibilityLayer.jl)
+  `using CmdStanJCompatibilityLayer`. That package implements the v10 API
+  on top of CmdStanJ, so existing scripts and notebooks keep working, with
+  deprecation warnings pointing to the CmdStanJ calls below. It lives at
+  [github.com/CmdStanJ/CmdStanJCompatibilityLayer.jl](https://github.com/CmdStanJ/CmdStanJCompatibilityLayer.jl)
   and is not registered, so it is installed from GitHub:
 
   ```julia
   using Pkg
-  Pkg.add(url = "https://github.com/CmdstanJ/CmdstanJ.jl")   # until CmdstanJ is registered
-  Pkg.add(url = "https://github.com/CmdstanJ/CmdstanJCompatibilityLayer.jl")
+  Pkg.add(url = "https://github.com/CmdStanJ/CmdStanJ.jl")   # until CmdStanJ is registered
+  Pkg.add(url = "https://github.com/CmdStanJ/CmdStanJCompatibilityLayer.jl")
   ```
 
   The first line is needed because Pkg looks up the layer's dependencies in
-  the registry; adding the layer alone fails while CmdstanJ is unregistered.
+  the registry; adding the layer alone fails while CmdStanJ is unregistered.
 * **Directly:** rewrite the calls with the tables on this page.
-  [CmdstanJExamples](https://github.com/CmdstanJ/CmdstanJExamples.jl) has the
+  [CmdStanJExamples](https://github.com/CmdStanJ/CmdStanJExamples.jl) has the
   Stan.jl examples rewritten this way.
 
 ## The main differences
 
-| v10 | CmdstanJ |
+| v10 | CmdStanJ |
 |---|---|
 | A model type per method (`SampleModel`, `OptimizeModel`, …), each compiled | One `StanModel`, compiled once, for every method |
 | Settings are fields of the model and stay set between calls | Settings are fields of the method value: `Sample(num_warmup = 500)`. Each call says what it uses |
@@ -49,14 +49,14 @@ sm = SampleModel("bernoulli", src)
 rc = stan_sample(sm; data, num_samples = 500, num_warmups = 500, delta = 0.9)
 df = read_samples(sm, :dataframe)
 
-# CmdstanJ
-using CmdstanJ, DataFrames
+# CmdStanJ
+using CmdStanJ, DataFrames
 m   = StanModel("bernoulli", src)
 fit = stan(m, Sample(num_samples = 500, num_warmup = 500, delta = 0.9); data)
 df  = DataFrame(fit)
 ```
 
-| v10 | CmdstanJ |
+| v10 | CmdStanJ |
 |---|---|
 | `SampleModel(name, src)` | `StanModel(name, src)` |
 | `SampleModel(...; tmpdir)` | `StanModel(...; tmpdir)` |
@@ -73,7 +73,7 @@ df  = DataFrame(fit)
 
 ### `read_samples` formats
 
-| v10 `read_samples(sm, format)` | CmdstanJ |
+| v10 `read_samples(sm, format)` | CmdStanJ |
 |---|---|
 | `:array` | `draws(fit)` (draws × columns × chains) |
 | `:dataframe` | `DataFrame(fit)` |
@@ -86,7 +86,7 @@ df  = DataFrame(fit)
 | `:keyedarray`, `:dimarray`, `:dimarrays`, `:particles` | not supported (AxisKeys, DimensionalData and MonteCarloMeasurements are not dependencies); the compatibility layer gives an error that says so |
 
 Array shapes in NamedTuples changed: v10 gave `(2, 4000)` for `vector[2] b`,
-CmdstanJ gives `(4000, 2)`. So v10's `mean(nt.b, dims = 2)` becomes
+CmdStanJ gives `(4000, 2)`. So v10's `mean(nt.b, dims = 2)` becomes
 `vec(mean(nt.b; dims = 1))`, and `permutedims(nt.b)` gives the old layout.
 
 `include_internals = true` on `stan_variables` (and the `__` columns in
@@ -94,15 +94,15 @@ CmdstanJ gives `(4000, 2)`. So v10's `mean(nt.b, dims = 2)` becomes
 
 ## Other methods
 
-| v10 | CmdstanJ |
+| v10 | CmdStanJ |
 |---|---|
 | `OptimizeModel`, `stan_optimize`, `read_optimize` | `stan(m, Optimize(...); data)`, `stan_variables(opt)` (the optimum) |
 | `VariationalModel`, `stan_variational`, `read_variational` | `stan(m, Variational(...); data)`, `draws`, `variational_params` (the mean) |
 | `PathfinderModel`, `stan_pathfinder`, `read_pathfinder` | `stan(m, Pathfinder(...); data)`, `draws` |
 | `DiagnoseModel`, `stan_diagnose`, `read_diagnose` | `stan(m, Diagnose(...); data)`, `table(d)` |
 | `stan_quap(sm, om; data)` → `(qm, sm, om)` | `quap(m; data, init)` → `QuapResult` (`coef`, `vcov`, `mode`, …) from Optimize + Laplace instead of NUTS |
-| `create_pathfinder_profile_df` | not in CmdstanJ |
+| `create_pathfinder_profile_df` | not in CmdStanJ |
 
-New in CmdstanJ: `Laplace`, `LogProb` and passing results between methods
+New in CmdStanJ: `Laplace`, `LogProb` and passing results between methods
 (`Laplace(mode = opt)`, `init = pathfinder_fit`, …); see
 [Method chaining](chaining.md).

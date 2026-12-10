@@ -45,7 +45,7 @@ function quap(model::StanModel; data = nothing, init = nothing, seed = nothing,
     opt = stan(model, Optimize(; jacobian); data, init, seed, kwargs...)
     lap = stan(model, Laplace(mode = opt, draws = draws); data, seed,
                kwargs..., throw_on_error = false)
-    success(lap) || throw(StanRunError(lap, CmdstanJ.run_error(lap).message *
+    success(lap) || throw(StanRunError(lap, CmdStanJ.run_error(lap).message *
         "\n\nHint: the mode found was " * string(stan_variables(opt)) *
         ". If it is on a boundary of a constrained parameter, pass starting " *
         "values with `init`, or try `jacobian = true`."))
@@ -56,8 +56,8 @@ function quap(model::StanModel; data = nothing, init = nothing, seed = nothing,
     names = filter(c -> base_name(c) in params, column_names(lap))
     opt_cols = indexin(names, column_names(opt))
     lap_cols = indexin(names, column_names(lap))
-    mode = CmdstanJ.draws(opt)[end, opt_cols, 1]
-    X = CmdstanJ.draws(lap)[:, lap_cols, 1]
+    mode = CmdStanJ.draws(opt)[end, opt_cols, 1]
+    X = CmdStanJ.draws(lap)[:, lap_cols, 1]
     D = X .- mode'
     vcov = (D' * D) ./ (size(X, 1) - 1)
 

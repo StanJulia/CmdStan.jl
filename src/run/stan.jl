@@ -73,7 +73,7 @@ function stan(model::StanModel, method::StanMethod = Sample();
     isfile(model.exec_path) && model.info !== nothing || compile!(model)
     check_cmdstan_version(model, method)
     check_arguments(model, method)      # ranges and choices, from CmdStan's help-all
-    check_data && CmdstanJ.check_data(model, data)
+    check_data && CmdStanJ.check_data(model, data)
 
     run_id, base = reserve_run(model, method_name(method))
     method = prepare_method(method, model, base)
@@ -262,7 +262,7 @@ function parallel_settings(model::StanModel, nchains, chains, num_threads)
     chains, num_threads
 end
 
-# v10 took `data = [d1, d2, …]`, one data set per chain. CmdstanJ does not:
+# v10 took `data = [d1, d2, …]`, one data set per chain. CmdStanJ does not:
 # the chains would sample different posteriors yet be summarized as one.
 reject_per_chain_data(data) = nothing
 reject_per_chain_data(::AbstractVector) = throw(ArgumentError("""

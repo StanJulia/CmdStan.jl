@@ -15,13 +15,13 @@
 #   value read back at the right place and the declared dimensions.
 # * GenerateQuantities and LogProb on the fit: parameters copied exactly; log
 #   density equal to Sample's lp__ up to a constant. (With CmdStan's default
-#   of 8 significant digits instead of CmdstanJ's 18, rounded draws fail
+#   of 8 significant digits instead of CmdStanJ's 18, rounded draws fail
 #   Stan's constraint checks here: dogs_nonhierarchical, normal_mixture_k.)
 # * Diagnose: runs.
 # Nothing is stored besides PosteriorDB itself: a CmdStan release needs no
 # new expected values.
 
-using CmdstanJ, PosteriorDB, Statistics, Test
+using CmdStanJ, PosteriorDB, Statistics, Test
 using Printf: @printf, @sprintf
 
 has_reference(pdb, name) =

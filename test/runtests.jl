@@ -1,10 +1,10 @@
-using CmdstanJ, Test, Tables
+using CmdStanJ, Test, Tables
 using DataFrames, MCMCChains, InferenceObjects
 
-const S = CmdstanJ
+const S = CmdStanJ
 args(m) = S.method_args(m)
 
-@testset "CmdstanJ" begin
+@testset "CmdStanJ" begin
 
 @testset "method arguments (no CmdStan needed)" begin
     @test args(Sample()) == String[]
@@ -223,7 +223,7 @@ else
     end
     function accepts(path, value)
         out = IOBuffer()
-        # Through cmdstan_cmd, as CmdstanJ starts every CmdStan program: on
+        # Through cmdstan_cmd, as CmdStanJ starts every CmdStan program: on
         # Windows the model needs MinGW's DLLs, not those in Julia's bin folder.
         cmd = S.cmdstan_cmd(`$(m.exec_path) $(tokens(path, value)) output file=$(joinpath(m.tmpdir, "probe.csv"))`,
                             m.cmdstan_home)

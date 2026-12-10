@@ -1,7 +1,7 @@
 # API reference
 
 ```@docs
-CmdstanJ
+CmdStanJ
 ```
 
 ## Models

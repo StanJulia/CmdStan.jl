@@ -1,4 +1,4 @@
-# CmdstanJ
+# CmdStanJ
 
 One package that runs every CmdStan method (`sample`, `optimize`,
 `variational`, `pathfinder`, `laplace`, `generate_quantities`, `log_prob`,
@@ -7,7 +7,7 @@ One package that runs every CmdStan method (`sample`, `optimize`,
 StanQuap), which stay available for existing code.
 
 ```julia
-using CmdstanJ
+using CmdStanJ
 
 src = """
 data { int<lower=0> N; array[N] int<lower=0,upper=1> y; }
@@ -65,7 +65,7 @@ Results feed other methods: `Laplace(mode = opt)`,
 `LogProb(constrained_params = (theta = 0.3,))`, and `quap(m; data)` (Optimize
 + Laplace, replacing StanQuap.jl). See [docs/src/chaining.md](docs/src/chaining.md).
 
-Status: **phase 4** (method chaining) done; phase 5 (migration) in progress. CI runs on Linux, macOS and Windows. See [planning_docs/plan.md](planning_docs/plan.md); method help is in [docs/src/methods](docs/src/methods). Worked examples are in the CmdstanJExamples package.
+Status: **phase 4** (method chaining) done; phase 5 (migration) in progress. CI runs on Linux, macOS and Windows. See [planning_docs/plan.md](planning_docs/plan.md); method help is in [docs/src/methods](docs/src/methods). Worked examples are in the CmdStanJExamples package.
 
 ## License
 

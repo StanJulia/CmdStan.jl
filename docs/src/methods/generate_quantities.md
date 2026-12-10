@@ -56,7 +56,7 @@ stan(m, GenerateQuantities(fitted_params = pf); data)
 
 ## Differences from StanSample.jl (v10)
 
-| v10 | CmdstanJ |
+| v10 | CmdStanJ |
 |---|---|
 | `stan_generate_quantities(sm, id)`, one chain per call, reusing the model's files | `stan(m, GenerateQuantities(fitted_params = …); data, num_chains)`, all chains in one call |
 | `read_generated_quantities(sm)` | `stan_variable(gq, :name)`, `DataFrame(gq)`, … (joined with the fitted draws) |
