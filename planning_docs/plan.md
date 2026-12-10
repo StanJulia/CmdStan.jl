@@ -363,7 +363,7 @@ Notes from phase 2:
   Stan.jl's (copyright 2018-2026 StanJulia, since code was carried over).
 * **Documentation** ✅ (2026-12-09): Documenter site from `docs/src`
   (`docs/make.jl`; `checkdocs = :exports`), published by the Documentation
-  workflow to GitHub Pages, https://cmdstanj.github.io/CmdstanJ.jl/ (the repository was renamed CmdstanJ.jl on 2026-12-10, as General requires). Pages: home
+  workflow to GitHub Pages, https://cmdstanj.github.io/CmdstanJ.jl/ (the repository was renamed CmdstanJ.jl on 2026-12-10, as General requires; CmdstanJExamples.jl and CmdstanJCompatibilityLayer.jl were renamed with it, for consistency). Pages: home
   with quick start, models and runs, the 8 methods, reading results, method
   chaining and quap, migrating from Stan.jl v10 (including how to install
   the unregistered compatibility layer), API reference. Planned as:

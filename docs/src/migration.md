@@ -11,19 +11,19 @@ There are two ways to move:
   `using CmdstanJCompatibilityLayer`. That package implements the v10 API
   on top of CmdstanJ, so existing scripts and notebooks keep working, with
   deprecation warnings pointing to the CmdstanJ calls below. It lives at
-  [github.com/CmdstanJ/CmdstanJCompatibilityLayer](https://github.com/CmdstanJ/CmdstanJCompatibilityLayer)
+  [github.com/CmdstanJ/CmdstanJCompatibilityLayer.jl](https://github.com/CmdstanJ/CmdstanJCompatibilityLayer.jl)
   and is not registered, so it is installed from GitHub:
 
   ```julia
   using Pkg
   Pkg.add(url = "https://github.com/CmdstanJ/CmdstanJ.jl")   # until CmdstanJ is registered
-  Pkg.add(url = "https://github.com/CmdstanJ/CmdstanJCompatibilityLayer")
+  Pkg.add(url = "https://github.com/CmdstanJ/CmdstanJCompatibilityLayer.jl")
   ```
 
   The first line is needed because Pkg looks up the layer's dependencies in
   the registry; adding the layer alone fails while CmdstanJ is unregistered.
 * **Directly:** rewrite the calls with the tables on this page.
-  [CmdstanJExamples](https://github.com/CmdstanJ/CmdstanJExamples) has the
+  [CmdstanJExamples](https://github.com/CmdstanJ/CmdstanJExamples.jl) has the
   Stan.jl examples rewritten this way.
 
 ## The main differences
