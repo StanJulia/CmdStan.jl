@@ -1,8 +1,11 @@
 # TagBot: after a version is registered in General, tags it (v0.1.0, …) and
-# makes a GitHub release. The tag starts the Documentation workflow, which
-# deploys the docs' `stable` version; that needs the DOCUMENTER_KEY secret (an
-# SSH deploy key with write access), since tags pushed with GITHUB_TOKEN start
-# no workflows. From TagBot's example.yml (v1.26.2).
+# makes a GitHub release. From TagBot's example.yml (v1.26.2), except:
+# * The organization keeps the default workflow token read-only, so this
+#   workflow asks for `contents: write` itself.
+# * The organization does not allow deploy keys, so there is no `ssh` input.
+#   A tag pushed with GITHUB_TOKEN starts no workflows, so after a release
+#   start the docs build by hand (it deploys the docs' `stable` version):
+#     gh workflow run Documentation.yml -R CmdstanJ/CmdstanJ.jl --ref v0.1.0
 name: TagBot
 on:
   issue_comment:
@@ -18,12 +21,11 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.actor == 'JuliaTagBot'
     # ubuntu-slim doesn't support containers, and thus won't work
     runs-on: ubuntu-latest
+    permissions:
+      contents: write        # push the tag, make the release
+      issues: read           # for the changelog
+      pull-requests: read
     steps:
       - uses: JuliaRegistries/TagBot@682b46547e8bf5a1052e35b8ef8b457cb1449339 # v1.26.2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          # For commits that modify workflow files: SSH key enables tagging, but
-          # releases require manual creation. For full automation of such commits,
-          # use a PAT with `workflow` scope instead of GITHUB_TOKEN.
-          # See: https://github.com/JuliaRegistries/TagBot#commits-that-modify-workflow-files
-          ssh: ${{ secrets.DOCUMENTER_KEY }}
