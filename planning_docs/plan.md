@@ -375,8 +375,9 @@ Notes from phase 2:
   1.11, weekly too, against CmdstanJ's main). It found two real bugs: SHA's
   compat bound made CmdstanJ uninstallable on Julia 1.10/1.11, and the
   Examples runner wrote its logs to folders that do not exist on Windows.
-  **Windows** was left out until 2026-12-10 (see phase 2): CmdstanJ's CI
-  now runs it too (Julia 1).
+  **Windows** was left out until 2026-12-10 (see phase 2): both CI
+  workflows now run it too (Julia 1). On Windows CmdstanJ's tests take
+  about 6½ minutes and the 86 example checks about 9.
   Julia minimum stays 1.10, the LTS (decided 2026-12-09).
 * Register **CmdstanJ** in the General registry as a new package. Expect
   manual review: AutoMerge's name-similarity check will likely flag it against
