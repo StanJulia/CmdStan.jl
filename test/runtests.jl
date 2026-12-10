@@ -223,7 +223,10 @@ else
     end
     function accepts(path, value)
         out = IOBuffer()
-        cmd = `$(m.exec_path) $(tokens(path, value)) output file=$(joinpath(m.tmpdir, "probe.csv"))`
+        # Through cmdstan_cmd, as CmdstanJ starts every CmdStan program: on
+        # Windows the model needs MinGW's DLLs, not those in Julia's bin folder.
+        cmd = S.cmdstan_cmd(`$(m.exec_path) $(tokens(path, value)) output file=$(joinpath(m.tmpdir, "probe.csv"))`,
+                            m.cmdstan_home)
         run(pipeline(ignorestatus(cmd); stdout = out, stderr = out))
         !occursin("is not a valid value", String(take!(out)))
     end
