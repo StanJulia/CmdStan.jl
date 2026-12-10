@@ -388,13 +388,13 @@ Notes from phase 2:
   are under StanJulia, CmdstanJ in its own organization). The repository URL
   rule (`/CmdstanJ.jl.git`) is met since the rename. Steps:
   * ✅ TagBot workflow (`.github/workflows/TagBot.yml`, TagBot's example.yml,
-    v1.26.2): tags `v0.1.0` after registration, which deploys the docs'
-    `stable` version.
-  * Repository settings (owner): Actions' workflow permissions to "Read and
-    write" (they are read-only); an SSH deploy key with write access, its
-    private key as the secret `DOCUMENTER_KEY`, so TagBot's tag starts the
-    Documentation workflow.
-  * Install the JuliaRegistrator GitHub app on the CmdstanJ organization.
+    v1.26.2): tags `v0.1.0` after registration.
+  * ✅ The organization allows neither a read-write default workflow token
+    nor deploy keys, so the TagBot workflow asks for `contents: write`
+    itself, and after a release the docs build is started by hand on the tag:
+    `gh workflow run Documentation.yml -R CmdstanJ/CmdstanJ.jl --ref v0.1.0`.
+  * ✅ JuliaRegistrator GitHub app installed on the CmdstanJ organization
+    (2026-12-10).
   * Register with `@JuliaRegistrator register` on a commit that does not
     change `.github/workflows/` (GitHub blocks tags and releases from
     `GITHUB_TOKEN` on such commits), with release notes and the name
