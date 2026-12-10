@@ -12,7 +12,7 @@ makedocs(;
     authors = "Rob J Goedman and contributors",
     format = Documenter.HTML(;
         prettyurls = get(ENV, "CI", "false") == "true",
-        canonical = "https://cmdstanj.github.io/CmdstanJ/stable/",
+        canonical = "https://cmdstanj.github.io/CmdstanJ.jl/stable/",
         edit_link = "main",
         size_threshold_ignore = ["api.md"],
     ),
@@ -38,5 +38,5 @@ makedocs(;
     warnonly = false,
 )
 
-deploydocs(; repo = "github.com/CmdstanJ/CmdstanJ.git", devbranch = "main",
+deploydocs(; repo = "github.com/CmdstanJ/CmdstanJ.jl.git", devbranch = "main",
            push_preview = false)

@@ -16,7 +16,7 @@ There are two ways to move:
 
   ```julia
   using Pkg
-  Pkg.add(url = "https://github.com/CmdstanJ/CmdstanJ")   # until CmdstanJ is registered
+  Pkg.add(url = "https://github.com/CmdstanJ/CmdstanJ.jl")   # until CmdstanJ is registered
   Pkg.add(url = "https://github.com/CmdstanJ/CmdstanJCompatibilityLayer")
   ```
 

@@ -52,5 +52,5 @@ lap = stan(m, Laplace(mode = opt); data) # a result as input
 * [API reference](api.md).
 
 The roadmap is
-[planning_docs/plan.md](https://github.com/CmdstanJ/CmdstanJ/blob/main/planning_docs/plan.md)
+[planning_docs/plan.md](https://github.com/CmdstanJ/CmdstanJ.jl/blob/main/planning_docs/plan.md)
 in the repository.
