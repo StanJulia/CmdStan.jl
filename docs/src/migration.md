@@ -16,12 +16,8 @@ There are two ways to move:
 
   ```julia
   using Pkg
-  Pkg.add(url = "https://github.com/StanJulia/CmdStan.jl")   # until version 7 is registered
   Pkg.add(url = "https://github.com/StanJulia/CmdStanCompatibilityLayer.jl")
   ```
-
-  The first line is needed because Pkg looks up the layer's dependencies in
-  the registry; adding the layer alone fails while CmdStan.jl 7 is unregistered.
 * **Directly:** rewrite the calls with the tables on this page.
   [CmdStanExamples](https://github.com/StanJulia/CmdStanExamples.jl) has the
   Stan.jl examples rewritten this way.

@@ -376,7 +376,7 @@ Notes from phase 2:
 * **CI** ✅ (2026-12-09) for CmdStan.jl and CmdStanExamples: GitHub Actions
   build CmdStan 2.40.0 from the release tarball (cached) and run the tests
   on Linux and macOS (CmdStan.jl: Julia 1 and 1.10; Examples: Julia 1 and
-  1.11, weekly too, against CmdStan.jl's main). It found two real bugs: SHA's
+  1.11, weekly too, against CmdStan.jl's latest release). It found two real bugs: SHA's
   compat bound made CmdStan.jl uninstallable on Julia 1.10/1.11, and the
   Examples runner wrote its logs to folders that do not exist on Windows.
   **Windows** was left out until 2026-12-10 (see phase 2): both CI
@@ -391,14 +391,15 @@ Notes from phase 2:
     histories joined by a merge with the new files, default branch `main`.
   * ✅ The other two repositories renamed CmdStanExamples.jl and
     CmdStanCompatibilityLayer.jl and transferred to StanJulia (2026-12-10).
-  * Register with `@JuliaRegistrator register` on a commit that does not
+  * ✅ Registered (2026-12-11), tagged and docs built. For later releases:
+    register with `@JuliaRegistrator register` on a commit that does not
     change `.github/workflows/` (GitHub blocks tags and releases from
     `GITHUB_TOKEN` on such commits), with release notes that explain the
     breaking changes. After TagBot's tag, start the docs build by hand:
     `gh workflow run Documentation.yml -R StanJulia/CmdStan.jl --ref v7.0.0`.
   * Close the CmdStanJ registration (JuliaRegistries/General#179877) and
     archive the CmdStanJ repository, with a link to the new one.
-  * Update StatisticalRethinkingPluto and StatisticalRethinkingPlutoSupport.
+  * ✅ Updated StatisticalRethinkingPluto and StatisticalRethinkingPlutoSupport.
 * **Skipped for now** (2026-12-09): freeze Stan.jl v10 and its sub-packages
   (StanSample, StanOptimize, …): bug fixes only, and their READMEs point to
   CmdStan.jl. Those repos are not changed in this phase.
