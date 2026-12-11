@@ -1,11 +1,14 @@
-# CmdStanJ: high-level plan
+# CmdStan.jl: high-level plan
 
 **Goal.** One StanJulia package that drives every CmdStan method from one
 compiled model, the way CmdStan does. It replaces the v10 split into
 StanSample, StanOptimize, StanVariational, StanPathfinder, StanDiagnose
-(plus the shared StanBase), and becomes **CmdStanJ**.
+(plus the shared StanBase), and becomes **CmdStan.jl**.
 
-**Name (decided 2026-12-08): CmdStanJ**, registered as a new package. Stan.jl stays at v10 and its packages get bug fixes only.
+**Name (decided 2026-12-10): CmdStan.jl, version 7.0.0**, in the StanJulia
+organization, under the existing package's UUID: the successor of the
+deprecated CmdStan.jl 6.6.0. (Before that: CmdstanJ, then CmdStanJ, a new
+package.) Stan.jl stays at v10 and its packages get bug fixes only.
 
 ## Status (2026-12-09)
 
@@ -81,7 +84,7 @@ Problems with this layout:
 
 ```
 src/
-  CmdStanJ.jl              module, exports
+  CmdStan.jl              module, exports
   cmdstan/home.jl          locate CmdStan, version detection, make command
   model/StanModel.jl       StanModel, compile!, executable cache, stanc --info,
                            check_data, StanModelError
@@ -203,7 +206,7 @@ Not done, by choice: the data check does not look at sizes (`N` vs
   `help-all`, `stansummary`, `diagnose`) with the folder of the `g++` that
   builds the models first on `PATH`, then CmdStan's TBB folder, and without
   Julia's `bin` folder. Found with probes on the runner (debug messages,
-  `JULIA_DEBUG=CmdStanJ`, show each build and run with its time). The
+  `JULIA_DEBUG=CmdStan`, show each build and run with its time). The
   tests pass on Windows in about 6½ minutes.
 * **Spaces in paths** (2026-12-09): CmdStan's makefile splits paths at
   spaces. A `tmpdir` or model name with a space is refused with an
@@ -304,43 +307,43 @@ Notes from phase 2:
   of a `TaskFailedException`).
 
 ### Phase 5: migration and release
-* **Compatibility layer: a separate package, `CmdStanJCompatibilityLayer`**
-  (decided 2026-12-08), in `~/.julia/dev/CmdStanJCompatibilityLayer`. It
+* **Compatibility layer: a separate package, `CmdStanCompatibilityLayer`**
+  (decided 2026-12-08), in `~/.julia/dev/CmdStanCompatibilityLayer`. It
   re-implements the v10 public API (StanBase, StanSample, StanOptimize,
   StanVariational, StanPathfinder, StanDiagnose, StanQuap: about 37 names,
   e.g. `SampleModel`, `stan_sample`, `read_samples(m, :dataframe)`,
-  `stan_optimize`, `stan_quap`) on top of CmdStanJ, with deprecation
+  `stan_optimize`, `stan_quap`) on top of CmdStan.jl, with deprecation
   warnings. Users change `using StanSample` (etc.) to
-  `using CmdStanJCompatibilityLayer`; the rest of their code keeps working.
+  `using CmdStanCompatibilityLayer`; the rest of their code keeps working.
   This lets existing users and notebooks (SR2StanPluto, ROSStanPluto,
   StatisticalRethinking, StanExampleNotebooks) move step by step.
-  Why separate rather than inside CmdStanJ:
+  Why separate rather than inside CmdStan.jl:
   * it is not light: the v10 packages are ~5,000 lines, `SampleModel` has
     ~54 fields, and `read_samples` has 14 output formats, 5 of which need
-    AxisKeys, DimensionalData or MonteCarloMeasurements, which CmdStanJ
+    AxisKeys, DimensionalData or MonteCarloMeasurements, which CmdStan.jl
     left out;
-  * CmdStanJ's namespace stays free of the old names (no clashes like
+  * CmdStan.jl's namespace stays free of the old names (no clashes like
     `metadata`);
-  * it can be retired on its own, without a breaking CmdStanJ release;
+  * it can be retired on its own, without a breaking CmdStan.jl release;
   * it is tested against the v10 test suites and notebooks separately.
   Rejected: new major versions of each v10 package as thin shims (seven
   coordinated releases again).
-* **Examples: a third package, `CmdStanJExamples`** (decided 2026-12-08), in
-  `~/.julia/dev/CmdStanJExamples`. Stan.jl's examples (the union of
+* **Examples: a third package, `CmdStanExamples`** (decided 2026-12-08), in
+  `~/.julia/dev/CmdStanExamples`. Stan.jl's examples (the union of
   `Examples/`, `Examples-Stan-Methods/` and the copies under `test/`),
-  rewritten for the CmdStanJ API, each with `@test` checks; its test runner
+  rewritten for the CmdStan.jl API, each with `@test` checks; its test runner
   (modelled on Stan.jl's) runs every example in its own module and testset,
   logging to `test/logs`. 22 examples, 86 tests, all passing (2026-12-09); three more are
   optional (GLMakie, PosteriorDB, the 32 MB red cards CSV) and were run once
-  by hand. PosteriorDB stays out of CmdStanJ's default tests.
+  by hand. PosteriorDB stays out of CmdStan.jl's default tests.
   * The **unchanged v10 scripts** are copied to
-    `CmdStanJCompatibilityLayer/test/v10/`: they become the compatibility
+    `CmdStanCompatibilityLayer/test/v10/`: they become the compatibility
     layer's acceptance tests: 44 of 59 pass, the rest fail under v10 too,
     use left-out features or need data not in the repo (see the layer's
     plan, group 7).
   * Stan.jl's **input test cases** (InitThetaDict, InitThetaDictArray,
     InitThetaFile, ScalarObs, ZeroLengthArray, MatrixInput,
-    Cholesky-factor-cov) are now CmdStanJ tests (`test/input_cases.jl`).
+    Cholesky-factor-cov) are now CmdStan.jl tests (`test/input_cases.jl`).
     NamedArray and Diagnostics only read results, already covered.
   * Two v10 example bugs fixed in the port: `sr2_m14.6` declared
     `array[2] vector[500]` for `array[500] vector[2]` (it never ran; it was
@@ -363,48 +366,42 @@ Notes from phase 2:
   Stan.jl's (copyright 2018-2026 StanJulia, since code was carried over).
 * **Documentation** ✅ (2026-12-09): Documenter site from `docs/src`
   (`docs/make.jl`; `checkdocs = :exports`), published by the Documentation
-  workflow to GitHub Pages, https://cmdstanj.github.io/CmdStanJ.jl/ (on
-  2026-12-10 the three repositories got the `.jl` suffix General requires,
-  and the name changed from CmdstanJ to CmdStanJ everywhere: organization,
-  repositories, packages). Pages: home
+  workflow to GitHub Pages, https://stanjulia.github.io/CmdStan.jl/ (once
+  moved to StanJulia). Pages: home
   with quick start, models and runs, the 8 methods, reading results, method
   chaining and quap, migrating from Stan.jl v10 (including how to install
   the unregistered compatibility layer), API reference. Planned as:
   Documenter site from `docs/src` (method pages, results and
-  chaining pages exist), plus a v10 → CmdStanJ migration guide.
-* **CI** ✅ (2026-12-09) for CmdStanJ and CmdStanJExamples: GitHub Actions
+  chaining pages exist), plus a v10 → CmdStan.jl migration guide.
+* **CI** ✅ (2026-12-09) for CmdStan.jl and CmdStanExamples: GitHub Actions
   build CmdStan 2.40.0 from the release tarball (cached) and run the tests
-  on Linux and macOS (CmdStanJ: Julia 1 and 1.10; Examples: Julia 1 and
-  1.11, weekly too, against CmdStanJ's main). It found two real bugs: SHA's
-  compat bound made CmdStanJ uninstallable on Julia 1.10/1.11, and the
+  on Linux and macOS (CmdStan.jl: Julia 1 and 1.10; Examples: Julia 1 and
+  1.11, weekly too, against CmdStan.jl's main). It found two real bugs: SHA's
+  compat bound made CmdStan.jl uninstallable on Julia 1.10/1.11, and the
   Examples runner wrote its logs to folders that do not exist on Windows.
   **Windows** was left out until 2026-12-10 (see phase 2): both CI
-  workflows now run it too (Julia 1). On Windows CmdStanJ's tests take
+  workflows now run it too (Julia 1). On Windows CmdStan.jl's tests take
   about 6½ minutes and the 86 example checks about 9.
   Julia minimum stays 1.10, the LTS (decided 2026-12-09).
-* Register **CmdStanJ** in the General registry as a new package. Checked
-  with AutoMerge itself (2026-12-10): every new-package rule passes except
-  the name check, which flags `CmdStan` (StanJulia, 6.6.0: Damerau-Levenshtein
-  distance 1 lowercased) and needs a registry maintainer's label
-  "Override AutoMerge: name similarity is okay"; the registration should say
-  how the two relate (CmdStanJ replaces Stan.jl v10; CmdStan.jl and Stan.jl
-  are under StanJulia, CmdStanJ in its own organization). The repository URL
-  rule (`/CmdStanJ.jl.git`) is met since the rename. Steps:
-  * ✅ TagBot workflow (`.github/workflows/TagBot.yml`, TagBot's example.yml,
-    v1.26.2): tags `v0.1.0` after registration.
-  * ✅ The organization allows neither a read-write default workflow token
-    nor deploy keys, so the TagBot workflow asks for `contents: write`
-    itself, and after a release the docs build is started by hand on the tag:
-    `gh workflow run Documentation.yml -R CmdStanJ/CmdStanJ.jl --ref v0.1.0`.
-  * ✅ JuliaRegistrator GitHub app installed on the CmdStanJ organization
-    (2026-12-10).
+* Register **CmdStan.jl 7.0.0** in the General registry, as the next version
+  of the existing package (UUID `593b3428-…`, last version 6.6.0, repository
+  StanJulia/CmdStan.jl). 7.0.0 is the next version AutoMerge accepts. Steps:
+  * ✅ Local rename to CmdStan, old UUID, version 7.0.0; all tests pass.
+  * Push to StanJulia/CmdStan.jl: the old code as branch `v6`, both
+    histories joined by a merge with the new files, default branch `main`.
+  * Rename and transfer the other two repositories: CmdStanExamples.jl,
+    CmdStanCompatibilityLayer.jl.
   * Register with `@JuliaRegistrator register` on a commit that does not
     change `.github/workflows/` (GitHub blocks tags and releases from
-    `GITHUB_TOKEN` on such commits), with release notes and the name
-    explanation.
+    `GITHUB_TOKEN` on such commits), with release notes that explain the
+    breaking changes. After TagBot's tag, start the docs build by hand:
+    `gh workflow run Documentation.yml -R StanJulia/CmdStan.jl --ref v7.0.0`.
+  * Close the CmdStanJ registration (JuliaRegistries/General#179877) and
+    archive the CmdStanJ repository, with a link to the new one.
+  * Update StatisticalRethinkingPluto and StatisticalRethinkingPlutoSupport.
 * **Skipped for now** (2026-12-09): freeze Stan.jl v10 and its sub-packages
   (StanSample, StanOptimize, …): bug fixes only, and their READMEs point to
-  CmdStanJ. Those repos are not changed in this phase.
+  CmdStan.jl. Those repos are not changed in this phase.
 
 ### Phase 6: later / optional
 * ✅ (2026-12-09) **Method structs checked against `<model> help-all`**
@@ -447,20 +444,20 @@ Settled:
 | Integer variables | `Int` for values declared `int` (also tuple elements), from `stanc --info`, in `stan_variable(s)`, `table`/`DataFrame` and `inferencedata`; `draws`, `Chains` and `variational_params` stay `Float64` |
 | NamedTuple layout | draws first: `(ndraws, dims...)`, `by_chain = true` gives `(draws, chains, dims...)`, as CmdStanPy, ArviZ/InferenceObjects and MCMCChains. No `layout` keyword; the compat layer permutes to v10's dims first |
 | Default `num_samples` | CmdStan's: 1000 warmup and 1000 draws per chain (method fields default to `nothing`); with 4 chains, 4000 draws, as v10, CmdStanPy and cmdstanr. `quap` keeps `draws = 4000` for its Laplace step, as StanQuap |
-| Name | **CmdStanJ**, a new registered package (not Stan.jl 11.0): nobody's upgrade breaks, and the name says it drives CmdStan, like CmdStanPy and CmdStanR. Stan.jl stays at v10, bug fixes only, pointing to CmdStanJ |
-| Name clashes | Checked against DataFrames, MCMCChains, StatsBase, Distributions, InferenceObjects, CSV, Base, NamedTupleTools and StatisticalRethinking. `namedtuple` (NamedTupleTools, 37 notebook files) folded into `stan_variables(; include_internals, by_chain)`. `Laplace` (also a Distributions distribution) kept, as CmdStan's method name; docs show `using CmdStanJ: Laplace` / `CmdStanJ.Laplace`. `quap` (StatisticalRethinking's `quap(df)`) kept; fixed on StatisticalRethinking's side when it moves to CmdStanJ |
+| Name | **CmdStan.jl 7.0.0**, the existing package's next major version (decided 2026-12-10). Was planned as a new package, CmdStanJ, but General's name check rejects that as too close to CmdStan, and a registry maintainer suggested reusing the deprecated package's name. Stan.jl stays at v10, bug fixes only, pointing to CmdStan.jl |
+| Name clashes | Checked against DataFrames, MCMCChains, StatsBase, Distributions, InferenceObjects, CSV, Base, NamedTupleTools and StatisticalRethinking. `namedtuple` (NamedTupleTools, 37 notebook files) folded into `stan_variables(; include_internals, by_chain)`. `Laplace` (also a Distributions distribution) kept, as CmdStan's method name; docs show `using CmdStan: Laplace` / `CmdStan.Laplace`. `quap` (StatisticalRethinking's `quap(df)`) kept; fixed on StatisticalRethinking's side when it moves to CmdStan.jl |
 | Minimum CmdStan | 2.40, one floor (`MIN_CMDSTAN`), the version tested. Below it features break quietly: per-chain `fitted_params` lists (2.37), rank-normalized `stansummary` columns (2.36), `bin/diagnose` percentages (2.37), unconstrained `log_prob` order (2.39), GQ chain ids (2.40). Raised only for a reason |
 | Default chains | 4 for `Sample` (as v10, CmdStanPy, cmdstanr), in parallel: `:cmdstan` with `num_threads = num_chains`, or `:processes` for an executable without `STAN_THREADS`. Models build with `STAN_THREADS` unless `cpp_options` says `false`, which now leaves the make variable undefined (CmdStan tests `ifdef`, so `STAN_THREADS=false` used to turn threads on) |
 | Result format | `StanResult` + readers + Tables.jl interface; formats via NamedTuples (core) and extensions |
 | `adapt_*` naming | flat (`adapt_engaged`, `delta`, …) |
-| StanIO | merged into CmdStanJ (logic rewritten, phase 3) |
+| StanIO | merged into CmdStan.jl (logic rewritten, phase 3) |
 | Extensions | DataFrames, MCMCChains, InferenceObjects. AxisKeys and MonteCarloMeasurements dropped |
 | `quap` | Optimize (`jacobian = false`) + Laplace, no Distributions dependency |
 | Name clash | `metadata` → `stan_metadata` (DataFrames exports `metadata`) |
-| v10 compatibility | separate package `CmdStanJCompatibilityLayer`, one package for all v10 packages; kept unregistered on GitHub (2026-12-09), the migration guide is the main path |
+| v10 compatibility | separate package `CmdStanCompatibilityLayer`, one package for all v10 packages; kept unregistered on GitHub (2026-12-09), the migration guide is the main path |
 | Per-chain data | rejected with an `ArgumentError` (v10 took `data = [d1, d2, …]`): chains fit to different data would be pooled as one posterior; use one `stan` call per data set. The compat layer may emulate v10 with separate runs |
 | v10 `diagnose(sm)` | `sampler_diagnostics(fit; print = false)`: `bin/diagnose`'s checks as values (per-chain divergences, tree depth hits, E-BFMI; R̂ and ESS flags; `ok`), with CmdStan's thresholds as keywords; `print = true` shows `bin/diagnose`'s report. Not named `diagnose`, to keep it apart from the `Diagnose` method |
-| Examples | separate package `CmdStanJExamples`; unchanged v10 scripts are the compat layer's tests; v10 input cases are CmdStanJ tests |
+| Examples | separate package `CmdStanExamples`; unchanged v10 scripts are the compat layer's tests; v10 input cases are CmdStan.jl tests |
 
 Open:
 
@@ -507,7 +504,7 @@ Open:
   CSV files grow about 1.5 times); `sig_figs = nothing` restores CmdStan's.
   The compatibility layer keeps v10's setting.
 * `stansummary` (CmdStan 2.40) gives NaN for every statistic of a column
-  with a subnormal draw (below ~2.2e-308), e.g. softmax outputs; CmdStanJ's
+  with a subnormal draw (below ~2.2e-308), e.g. softmax outputs; CmdStan.jl's
   own readers are right. Worth reporting upstream.
 * `Diagnose` runs exit with 1 when a gradient's absolute error is above
   `error` (1e-6), which large gradients reach by rounding alone, so

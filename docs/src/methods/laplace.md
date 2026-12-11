@@ -9,8 +9,8 @@ The examples use the bernoulli model `m` and `data` from the
 [Sample page](sample.md).
 
 Distributions.jl also exports a `Laplace` (the distribution). With both
-packages loaded, say which one you mean: `using CmdStanJ: Laplace`, or
-write `CmdStanJ.Laplace(…)` (and `Distributions.Laplace(…)`).
+packages loaded, say which one you mean: `using CmdStan: Laplace`, or
+write `CmdStan.Laplace(…)` (and `Distributions.Laplace(…)`).
 
 ```julia
 opt = stan(m, Optimize(jacobian = true); data)

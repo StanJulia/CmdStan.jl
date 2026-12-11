@@ -1,5 +1,5 @@
 """
-    CmdStanJ
+    CmdStan
 
 A single StanJulia package that drives *all* CmdStan methods
 (`sample`, `optimize`, `variational`, `pathfinder`, `laplace`,
@@ -12,7 +12,7 @@ the same way CmdStan itself does.
 
 See `planning_docs/plan.md` for the roadmap.
 """
-module CmdStanJ
+module CmdStan
 
 using JSON
 using SHA: SHA

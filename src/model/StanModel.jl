@@ -257,7 +257,7 @@ cache_dir() = @get_scratch!("executables")
 """
     clear_cache()
 
-Delete all executables cached by CmdStanJ.
+Delete all executables cached by CmdStan.jl.
 """
 clear_cache() = (rm(cache_dir(); force = true, recursive = true); nothing)
 

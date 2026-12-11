@@ -1,7 +1,7 @@
 module InferenceObjectsExt
 
-using CmdStanJ
-using CmdStanJ: StanResult, Sample, GenerateQuantities, stan_metadata
+using CmdStan
+using CmdStan: StanResult, Sample, GenerateQuantities, stan_metadata
 import InferenceObjects
 using InferenceObjects: InferenceData, from_namedtuple
 
@@ -58,13 +58,13 @@ function real_arrays(nt::NamedTuple; warn = true)
 end
 
 function build(r, part, llv, ppv, pv; kwargs...)
-    nt = real_arrays(CmdStanJ.all_variables(r; warmup = part, by_chain = true);
+    nt = real_arrays(CmdStan.all_variables(r; warmup = part, by_chain = true);
                      warn = part !== :only)
     posterior, gs = groups(nt, llv, ppv, pv)
     from_namedtuple(posterior; gs..., kwargs...)
 end
 
-function CmdStanJ.inferencedata(r::StanResult;
+function CmdStan.inferencedata(r::StanResult;
         include_warmup::Bool = true,
         log_likelihood_var = nothing,
         posterior_predictive_var = nothing,

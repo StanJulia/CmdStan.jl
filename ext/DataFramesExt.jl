@@ -1,7 +1,7 @@
 module DataFramesExt
 
-using CmdStanJ
-using CmdStanJ: StanResult, Diagnose, stan_csvs
+using CmdStan
+using CmdStan: StanResult, Diagnose, stan_csvs
 import DataFrames
 
 """
@@ -17,8 +17,8 @@ For `Diagnose`, the gradient comparison table. For a `DataFrame` per chain,
 use `groupby(DataFrame(r), :chain)`.
 """
 function DataFrames.DataFrame(r::StanResult; warmup::Bool = false, nested::Bool = false)
-    (nested && !(r.method isa Diagnose)) || return DataFrames.DataFrame(CmdStanJ.table(r; warmup))
-    nt = CmdStanJ.all_variables(r; warmup)
+    (nested && !(r.method isa Diagnose)) || return DataFrames.DataFrame(CmdStan.table(r; warmup))
+    nt = CmdStan.all_variables(r; warmup)
     nrows = size(first(nt), 1)
     nch = length(stan_csvs(r))
     n = nrows ÷ nch

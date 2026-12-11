@@ -1,17 +1,18 @@
-# CmdStanJ.jl
+# CmdStan.jl
 
 One compiled `StanModel`, every CmdStan method, all run with
 `stan(model, method; data, init, seed, num_chains, ...)`. Needs
 [CmdStan](https://mc-stan.org/docs/cmdstan-guide/) ≥ 2.40.
 
-CmdStanJ replaces the Stan.jl v10 packages (StanSample, StanOptimize,
+CmdStan.jl replaces the Stan.jl v10 packages (StanSample, StanOptimize,
 StanVariational, StanPathfinder, StanDiagnose, StanQuap); see
-[Migrating from Stan.jl v10](migration.md).
+[Migrating from Stan.jl v10](migration.md). Version 7 is a complete rewrite:
+code for CmdStan.jl 6 and earlier does not run on it.
 
 ## Quick start
 
 ```julia
-using CmdStanJ
+using CmdStan
 ENV["CMDSTAN"] = "/path/to/cmdstan-2.40.0"   # if not set already
 
 src = """
@@ -52,5 +53,5 @@ lap = stan(m, Laplace(mode = opt); data) # a result as input
 * [API reference](api.md).
 
 The roadmap is
-[planning_docs/plan.md](https://github.com/CmdStanJ/CmdStanJ.jl/blob/main/planning_docs/plan.md)
+[planning_docs/plan.md](https://github.com/StanJulia/CmdStan.jl/blob/main/planning_docs/plan.md)
 in the repository.

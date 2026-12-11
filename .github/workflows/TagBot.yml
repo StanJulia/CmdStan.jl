@@ -1,11 +1,10 @@
-# TagBot: after a version is registered in General, tags it (v0.1.0, …) and
+# TagBot: after a version is registered in General, tags it (v7.0.0, …) and
 # makes a GitHub release. From TagBot's example.yml (v1.26.2), except:
-# * The organization keeps the default workflow token read-only, so this
-#   workflow asks for `contents: write` itself.
-# * The organization does not allow deploy keys, so there is no `ssh` input.
-#   A tag pushed with GITHUB_TOKEN starts no workflows, so after a release
-#   start the docs build by hand (it deploys the docs' `stable` version):
-#     gh workflow run Documentation.yml -R CmdStanJ/CmdStanJ.jl --ref v0.1.0
+# * It asks for `contents: write` itself, so it does not depend on the
+#   repository's default workflow token.
+# * There is no `ssh` input (no deploy key is set up). A tag pushed with
+#   GITHUB_TOKEN starts no workflows, so after a release start the docs build by hand (it deploys the docs' `stable` version):
+#     gh workflow run Documentation.yml -R StanJulia/CmdStan.jl --ref v7.0.0
 name: TagBot
 on:
   issue_comment:

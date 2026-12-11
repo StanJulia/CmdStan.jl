@@ -61,7 +61,7 @@ stan(m, Optimize(); data, init = (theta = 0.5,))
 
 ## Differences from StanOptimize.jl (v10)
 
-| v10 | CmdStanJ |
+| v10 | CmdStan.jl |
 |---|---|
 | `om = OptimizeModel(name, src)` | `m = StanModel(name, src)`, the same for every method |
 | `stan_optimize(om; data)` | `stan(m, Optimize(); data)` |

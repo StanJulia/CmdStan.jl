@@ -1,12 +1,12 @@
-using CmdStanJ, Test, Tables
+using CmdStan, Test, Tables
 using DataFrames, MCMCChains, InferenceObjects
 
-const S = CmdStanJ
+const S = CmdStan
 args(m) = S.method_args(m)
 
 # Pkg.test shows nothing until the summary at the end, so each group of tests
 # prints a line as it starts, with the time since the start. For every model
-# build and CmdStan run, set JULIA_DEBUG=CmdStanJ.
+# build and CmdStan run, set JULIA_DEBUG=CmdStan.
 const test_start = time()
 println("[  0s] compiling the tests")
 macro group(name, body)
@@ -17,7 +17,7 @@ macro group(name, body)
     end)
 end
 
-@testset "CmdStanJ" begin
+@testset "CmdStan.jl" begin
 
 @group "method arguments (no CmdStan needed)" begin
     @test args(Sample()) == String[]
@@ -236,7 +236,7 @@ else
     end
     function accepts(path, value)
         out = IOBuffer()
-        # Through cmdstan_cmd, as CmdStanJ starts every CmdStan program: on
+        # Through cmdstan_cmd, as CmdStan.jl starts every CmdStan program: on
         # Windows the model needs MinGW's DLLs, not those in Julia's bin folder.
         cmd = S.cmdstan_cmd(`$(m.exec_path) $(tokens(path, value)) output file=$(joinpath(m.tmpdir, "probe.csv"))`,
                             m.cmdstan_home)

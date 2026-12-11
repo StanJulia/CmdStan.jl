@@ -1,18 +1,18 @@
 # Build:  julia --project=docs -e 'using Pkg; Pkg.instantiate()'
 #         julia --project=docs docs/make.jl
 # The pages use no @example blocks, so building needs no CmdStan.
-using Documenter, CmdStanJ
+using Documenter, CmdStan
 using DataFrames, MCMCChains, InferenceObjects   # load the extensions' methods
 
-DocMeta.setdocmeta!(CmdStanJ, :DocTestSetup, :(using CmdStanJ); recursive = true)
+DocMeta.setdocmeta!(CmdStan, :DocTestSetup, :(using CmdStan); recursive = true)
 
 makedocs(;
-    sitename = "CmdStanJ.jl",
-    modules = [CmdStanJ],
+    sitename = "CmdStan.jl",
+    modules = [CmdStan],
     authors = "Rob J Goedman and contributors",
     format = Documenter.HTML(;
         prettyurls = get(ENV, "CI", "false") == "true",
-        canonical = "https://cmdstanj.github.io/CmdStanJ.jl/stable/",
+        canonical = "https://stanjulia.github.io/CmdStan.jl/stable/",
         edit_link = "main",
         size_threshold_ignore = ["api.md"],
     ),
@@ -38,5 +38,5 @@ makedocs(;
     warnonly = false,
 )
 
-deploydocs(; repo = "github.com/CmdStanJ/CmdStanJ.jl.git", devbranch = "main",
+deploydocs(; repo = "github.com/StanJulia/CmdStan.jl.git", devbranch = "main",
            push_preview = false)

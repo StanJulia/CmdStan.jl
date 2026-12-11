@@ -6,7 +6,7 @@
 #
 # `SKIP` lists methods left out for a posterior, with the reason: properties
 # of the model (an optimum that does not exist, ADVI that does not converge),
-# not CmdStanJ problems.
+# not CmdStan.jl problems.
 
 const SMALL = [
     # name                                         what it adds

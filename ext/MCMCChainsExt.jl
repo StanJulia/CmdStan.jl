@@ -1,7 +1,7 @@
 module MCMCChainsExt
 
-using CmdStanJ
-using CmdStanJ: StanResult, is_method_column
+using CmdStan
+using CmdStan: StanResult, is_method_column
 import MCMCChains
 
 """

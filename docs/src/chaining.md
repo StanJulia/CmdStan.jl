@@ -79,7 +79,7 @@ mode it found and suggests `init`.
 
 Differences from StanQuap.jl:
 
-| StanQuap.jl | CmdStanJ |
+| StanQuap.jl | CmdStan.jl |
 |---|---|
 | `stan_quap(name, src; data, init)` returned `(qm, sm, optim)` | `quap(name, src; data, init)` returns a `QuapResult` |
 | covariance from a full NUTS run | covariance from CmdStan's Laplace draws at the mode |

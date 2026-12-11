@@ -142,7 +142,7 @@ const VALID_OVERRIDES = Dict(
     "method.sample.adapt.delta"         => "0.1 <= delta < 1",
 )
 
-"CmdStan's valid values for `a`, corrected by [`VALID_OVERRIDES`](@ref CmdStanJ.VALID_OVERRIDES)."
+"CmdStan's valid values for `a`, corrected by [`VALID_OVERRIDES`](@ref CmdStan.VALID_OVERRIDES)."
 valid_text(a::CmdStanArgument) = get(VALID_OVERRIDES, a.path, a.valid)
 
 # `valid` text → a predicate on a number or a symbol, or `nothing` when the
