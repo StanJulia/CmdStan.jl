@@ -387,10 +387,10 @@ Notes from phase 2:
   of the existing package (UUID `593b3428-…`, last version 6.6.0, repository
   StanJulia/CmdStan.jl). 7.0.0 is the next version AutoMerge accepts. Steps:
   * ✅ Local rename to CmdStan, old UUID, version 7.0.0; all tests pass.
-  * Push to StanJulia/CmdStan.jl: the old code as branch `v6`, both
+  * ✅ Pushed to StanJulia/CmdStan.jl (2026-12-10): the old code as branch `v6`, both
     histories joined by a merge with the new files, default branch `main`.
-  * Rename and transfer the other two repositories: CmdStanExamples.jl,
-    CmdStanCompatibilityLayer.jl.
+  * ✅ The other two repositories renamed CmdStanExamples.jl and
+    CmdStanCompatibilityLayer.jl and transferred to StanJulia (2026-12-10).
   * Register with `@JuliaRegistrator register` on a commit that does not
     change `.github/workflows/` (GitHub blocks tags and releases from
     `GITHUB_TOKEN` on such commits), with release notes that explain the
