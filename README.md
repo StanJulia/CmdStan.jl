@@ -1,5 +1,20 @@
 # CmdStan.jl
 
+| **Project Status** | **Documentation** | **Build Status** |
+|:---:|:---:|:---:|
+| ![][project-status-img] | [![][docs-stable-img]][docs-stable-url] [![][docs-dev-img]][docs-dev-url] | [![][CI-build]][CI-url] |
+
+[project-status-img]: https://img.shields.io/badge/lifecycle-active-green.svg
+
+[docs-stable-img]: https://img.shields.io/badge/docs-stable-blue.svg
+[docs-stable-url]: https://stanjulia.github.io/CmdStan.jl/stable
+
+[docs-dev-img]: https://img.shields.io/badge/docs-dev-blue.svg
+[docs-dev-url]: https://stanjulia.github.io/CmdStan.jl/dev
+
+[CI-build]: https://github.com/StanJulia/CmdStan.jl/actions/workflows/CI.yml/badge.svg?branch=main
+[CI-url]: https://github.com/StanJulia/CmdStan.jl/actions/workflows/CI.yml
+
 One package that runs every CmdStan method (`sample`, `optimize`,
 `variational`, `pathfinder`, `laplace`, `generate_quantities`, `log_prob`,
 `diagnose`) on one compiled model. It succeeds Stan.jl v10 and its packages
@@ -70,7 +85,20 @@ Results feed other methods: `Laplace(mode = opt)`,
 `LogProb(constrained_params = (theta = 0.3,))`, and `quap(m; data)` (Optimize
 + Laplace, replacing StanQuap.jl). See [docs/src/chaining.md](docs/src/chaining.md).
 
-Status: **phase 4** (method chaining) done; phase 5 (migration) in progress. CI runs on Linux, macOS and Windows. See [planning_docs/plan.md](planning_docs/plan.md); method help is in [docs/src/methods](docs/src/methods). Worked examples are in the CmdStanExamples package.
+The [documentation][docs-stable-url] describes every method and its options.
+Moving from Stan.jl v10? See the
+[migration guide](https://stanjulia.github.io/CmdStan.jl/stable/migration/).
+
+## Examples and notebooks
+
+These are not registered, so clone the one you want; its README explains how to
+set it up.
+
+| Repository | Contains |
+|---|---|
+| [CmdStanExamples.jl](https://github.com/StanJulia/CmdStanExamples.jl) | the Stan.jl examples, rewritten for CmdStan.jl: plain Julia scripts for all methods |
+| [StatisticalRethinkingCmdStanPluto.jl](https://github.com/StatisticalRethinkingJulia/StatisticalRethinkingCmdStanPluto.jl) | Pluto notebooks for the complete set of chapters of *Statistical Rethinking* (2nd edition) |
+| [RegressionAndOtherStoriesCmdStanPluto.jl](https://github.com/RegressionAndOtherStoriesJulia/RegressionAndOtherStoriesCmdStanPluto.jl) | Pluto notebooks for chapters of *Regression and Other Stories* and of *Data Analysis Using Regression and Multilevel/Hierarchical Models*; some are still to be written |
 
 ## License
 
