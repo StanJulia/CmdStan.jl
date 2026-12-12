@@ -240,10 +240,12 @@ end
 run_base(r::StanResult) =
     joinpath(r.model.tmpdir, "$(r.model.name)_$(method_name(r))_run$(r.run_id)")
 
-# Files of this run with `tag` in the name, ordered by chain number.
+# Files of this run with `tag` in the name, ordered by chain number. The prefix
+# must be followed by `_` or `.`: run1's files are not run10's.
 function run_files(r::StanResult, tag, ext)
     prefix = basename(run_base(r))
-    fs = filter(f -> startswith(f, prefix) && occursin(tag, f) && endswith(f, ext),
+    ours(f) = startswith(f, prefix * "_") || startswith(f, prefix * ".")
+    fs = filter(f -> ours(f) && occursin(tag, f) && endswith(f, ext),
                 readdir(r.model.tmpdir))
     chain_no(f) = (m = match(r"_(\d+)\.[a-z]+$", f); m === nothing ? 0 : parse(Int, m[1]))
     joinpath.(r.model.tmpdir, sort(fs; by = chain_no))

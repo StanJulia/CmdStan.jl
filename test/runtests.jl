@@ -103,6 +103,30 @@ end
     @test S.check_cmdstan_version(mktempdir()) === nothing     # version unknown: let it try
 end
 
+@group "run numbers (no CmdStan needed)" begin
+    d = mktempdir()
+    src = "parameters { real x; } model { x ~ normal(0, 1); }"
+    m = StanModel("rn", src; tmpdir = d, compile = false)
+    # Files of earlier runs, as left by an earlier session; run 5 has no log.
+    for f in ("rn_sample_run3.log", "rn_sample_run5_1.csv", "rn_sample_run12_config.json",
+              "rn_optimize_run40.csv", "rn2_sample_run99.log", "rn_sample_runner.txt")
+        touch(joinpath(d, f))
+    end
+    @test S.highest_run(d, "rn_sample_run") == 12
+    @test S.highest_run(d, "rn_pathfinder_run") == 0
+    @test first(S.reserve_run(m, "sample")) == 13
+    @test isfile(joinpath(d, "rn_sample_run13.log"))
+    @test first(S.reserve_run(m, "sample")) == 14
+    @test first(S.reserve_run(m, "optimize")) == 41
+    # A second StanModel with the same name and folder (a notebook cell run
+    # again) continues the numbering instead of reusing it.
+    m2 = StanModel("rn", src; tmpdir = d, compile = false)
+    @test first(S.reserve_run(m2, "sample")) == 15
+    # Deleted runs are not reused; the folder is not scanned again.
+    rm(joinpath(d, "rn_sample_run14.log"))
+    @test first(S.reserve_run(m, "sample")) == 16
+end
+
 @group "CSV header parsing (no CmdStan needed)" begin
     hdr = ["lp__", "theta", "b.1", "b.2", "z.real", "z.imag",
            "w.1.real", "w.1.imag", "w.2.real", "w.2.imag",
@@ -520,6 +544,13 @@ end
     @test length(md.inv_metric[1]) == 3
     @test metric(s)[1]["stepsize"] ≈ md.stepsize[1] rtol = 1e-4
     @test cmdstan_config(s)["method"]["value"] == "sample"
+    # Run 1's files are not run 10's: copies under the name of run `<id>0`
+    # (which starts with this run's name) are not picked up.
+    for f in vcat(S.run_files(s, "_metric", ".json"), S.run_files(s, "_config", ".json"))
+        cp(f, replace(f, "_run$(s.run_id)_" => "_run$(s.run_id)0_"))
+    end
+    @test length(metric(s)) == 2
+    @test length(S.run_files(s, "_config", ".json")) == 1
 
     t = table(s)
     @test keys(t)[1:3] == (:chain, :draw, :lp__) && length(t.chain) == 100

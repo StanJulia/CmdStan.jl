@@ -195,22 +195,40 @@ end
 const RUN_LOCK = ReentrantLock()
 
 """
-Pick the next free run number for `<model>_<method>` in `model.tmpdir`, and
-claim it by creating its log file, so concurrent calls never share files.
+Last run number handed out for each (tmpdir, model name, method). Shared by all
+`StanModel`s, because several can use the same folder and name (a notebook
+cell that runs again, or a `tmpdir` given by the user).
+"""
+const LAST_RUN = Dict{Tuple{String,String,String},Int}()
+
+"""
+Pick the next run number for `<model>_<method>` in `model.tmpdir`, one above
+the highest used so far, and claim it by creating its log file, so concurrent
+calls never share files. The folder is scanned only the first time a
+(tmpdir, model, method) is seen in a session, so reserving stays fast with
+thousands of runs; numbers of deleted runs are not reused.
 """
 function reserve_run(model::StanModel, name::AbstractString)
     lock(RUN_LOCK) do
-        files = readdir(model.tmpdir)
-        k = 1
-        while true
-            p = "$(model.name)_$(name)_run$(k)"
-            any(f -> startswith(f, p * "_") || startswith(f, p * "."), files) || break
-            k += 1
-        end
-        base = joinpath(model.tmpdir, "$(model.name)_$(name)_run$(k)")
+        key = (model.tmpdir, model.name, String(name))
+        prefix = "$(model.name)_$(name)_run"
+        k = get!(() -> highest_run(model.tmpdir, prefix), LAST_RUN, key) + 1
+        LAST_RUN[key] = k
+        base = joinpath(model.tmpdir, prefix * string(k))
         touch(base * ".log")
         k, base
     end
+end
+
+# Highest k among the files `<prefix><k>_…` and `<prefix><k>.…` in `dir`, or 0.
+function highest_run(dir, prefix)
+    k = 0
+    for f in readdir(dir)
+        startswith(f, prefix) || continue
+        m = match(r"^(\d+)[_.]", SubString(f, ncodeunits(prefix) + 1))
+        m === nothing || (k = max(k, parse(Int, m[1])))
+    end
+    k
 end
 
 # Start `cmd` with stdout and stderr going to one log file and, when `show`,
