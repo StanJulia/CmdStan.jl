@@ -52,6 +52,18 @@ lap = stan(m, Laplace(mode = opt); data) # a result as input
 * [Method chaining and quap](chaining.md): results as inputs to other methods.
 * [API reference](api.md).
 
+## Examples and notebooks
+
+These are not registered, so clone the one you want; its README explains how to
+set it up.
+
+| Repository | Contains |
+|---|---|
+| [CmdStanExamples.jl](https://github.com/StanJulia/CmdStanExamples.jl) | the Stan.jl examples, rewritten for CmdStan.jl: plain Julia scripts for all methods |
+| [StatisticalRethinkingCmdStanPluto.jl](https://github.com/StatisticalRethinkingJulia/StatisticalRethinkingCmdStanPluto.jl) | Pluto notebooks for the complete set of chapters of *Statistical Rethinking* (2nd edition) |
+| [RegressionAndOtherStoriesCmdStanPluto.jl](https://github.com/RegressionAndOtherStoriesJulia/RegressionAndOtherStoriesCmdStanPluto.jl) | Pluto notebooks for chapters of *Regression and Other Stories* and of *Data Analysis Using Regression and Multilevel/Hierarchical Models*; some are still to be written |
+| [BayesianWorkflowCmdStanPluto.jl](https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflowCmdStanPluto.jl) | Pluto notebooks for the chapters of *Bayesian Workflow*; its `docs/Todo.md` lists what is not yet covered |
+
 The roadmap is
 [planning_docs/plan.md](https://github.com/StanJulia/CmdStan.jl/blob/main/planning_docs/plan.md)
 in the repository.
