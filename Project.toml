@@ -1,6 +1,6 @@
 name = "CmdStan"
 uuid = "593b3428-ca2f-500c-ae53-031589ec8ddd"
-version = "7.0.1"
+version = "7.0.2"
 authors = ["Rob J Goedman <goedman@icloud.com>"]
 
 [deps]
