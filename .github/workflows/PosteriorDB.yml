@@ -30,13 +30,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The runner image (OS and Xcode/compiler version) is part of the cache key:
+      # CmdStan's precompiled header only works with the compiler it was built with.
+      - name: Runner image
+        id: image
+        shell: bash
+        run: echo "version=${ImageOS}-${ImageVersion}" >> "$GITHUB_OUTPUT"
+
       # The same CmdStan cache as the CI workflow.
       - name: Restore CmdStan
         id: cache-cmdstan
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.CMDSTAN }}
-          key: cmdstan-2.40.0-${{ runner.os }}-${{ runner.arch }}-v1
+          key: cmdstan-2.40.0-${{ runner.os }}-${{ runner.arch }}-${{ steps.image.outputs.version }}-v1
       - name: Build CmdStan
         if: steps.cache-cmdstan.outputs.cache-hit != 'true'
         run: |
