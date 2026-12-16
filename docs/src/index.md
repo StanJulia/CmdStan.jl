@@ -60,6 +60,7 @@ set it up.
 | Repository | Contains |
 |---|---|
 | [CmdStanExamples.jl](https://github.com/StanJulia/CmdStanExamples.jl) | the Stan.jl examples, rewritten for CmdStan.jl: plain Julia scripts for all methods |
+| [CmdStanExamplesPluto.jl](https://github.com/StanJulia/CmdStanExamplesPluto.jl) | Pluto notebooks for the CmdStanExamples.jl examples, with plots; needs CmdStanExamples.jl cloned next to it |
 | [StatisticalRethinkingCmdStanPluto.jl](https://github.com/StatisticalRethinkingJulia/StatisticalRethinkingCmdStanPluto.jl) | Pluto notebooks for the complete set of chapters of *Statistical Rethinking* (2nd edition) |
 | [RegressionAndOtherStoriesCmdStanPluto.jl](https://github.com/RegressionAndOtherStoriesJulia/RegressionAndOtherStoriesCmdStanPluto.jl) | Pluto notebooks for chapters of *Regression and Other Stories* and of *Data Analysis Using Regression and Multilevel/Hierarchical Models*; some are still to be written |
 | [BayesianWorkflowCmdStanPluto.jl](https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflowCmdStanPluto.jl) | Pluto notebooks for the chapters of *Bayesian Workflow*; its `docs/Todo.md` lists what is not yet covered |
