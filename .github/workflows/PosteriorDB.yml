@@ -40,7 +40,7 @@ jobs:
       # The same CmdStan cache as the CI workflow.
       - name: Restore CmdStan
         id: cache-cmdstan
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.CMDSTAN }}
           key: cmdstan-2.40.0-${{ runner.os }}-${{ runner.arch }}-${{ steps.image.outputs.version }}-v1
@@ -52,7 +52,7 @@ jobs:
           cd cmdstan-2.40.0 && make -j4 build
       - name: Save CmdStan
         if: steps.cache-cmdstan.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ env.CMDSTAN }}
           key: ${{ steps.cache-cmdstan.outputs.cache-primary-key }}
