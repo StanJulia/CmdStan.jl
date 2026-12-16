@@ -28,7 +28,7 @@ jobs:
       CMDSTAN: ${{ github.workspace }}/.cmdstan/cmdstan-2.40.0
       POSTERIORDB_SET: ${{ inputs.set || 'small' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The runner image (OS and Xcode/compiler version) is part of the cache key:
       # CmdStan's precompiled header only works with the compiler it was built with.
