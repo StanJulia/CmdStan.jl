@@ -6,6 +6,8 @@ on:
     tags: ['*']
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1'      # weekly, with macOS
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -23,7 +25,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macOS runners are often unavailable for 15 minutes or more, and a job that
+        # never starts fails the run. So pushes to main (and tags) run without macOS;
+        # pull requests, the weekly schedule and manual runs include it.
+        os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
         julia: ['1']
         cmdstan: ['2.40.0']
         include:
