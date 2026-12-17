@@ -2,7 +2,7 @@
 
 | **Project Status** | **Documentation** | **Build Status** |
 |:---:|:---:|:---:|
-| ![][project-status-img] | [![][docs-stable-img]][docs-stable-url] [![][docs-dev-img]][docs-dev-url] | [![][CI-build]][CI-url] |
+| ![][project-status-img] | [![][docs-stable-img]][docs-stable-url] [![][docs-dev-img]][docs-dev-url] | [![][CI-build]][CI-url] [![][codecov-img]][codecov-url] |
 
 [project-status-img]: https://img.shields.io/badge/lifecycle-active-green.svg
 
@@ -14,6 +14,9 @@
 
 [CI-build]: https://github.com/StanJulia/CmdStan.jl/actions/workflows/CI.yml/badge.svg?branch=main
 [CI-url]: https://github.com/StanJulia/CmdStan.jl/actions/workflows/CI.yml
+
+[codecov-img]: https://codecov.io/gh/StanJulia/CmdStan.jl/branch/main/graph/badge.svg
+[codecov-url]: https://codecov.io/gh/StanJulia/CmdStan.jl
 
 One package that runs every CmdStan method (`sample`, `optimize`,
 `variational`, `pathfinder`, `laplace`, `generate_quantities`, `log_prob`,
