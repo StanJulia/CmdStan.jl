@@ -6,6 +6,8 @@ on:
     tags: ['*']
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1'      # weekly, with macOS
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -16,10 +18,17 @@ jobs:
     name: Julia ${{ matrix.julia }} - ${{ matrix.os }} - CmdStan ${{ matrix.cmdstan }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
+    permissions:
+      actions: write           # julia-actions/cache removes old caches
+      contents: read
+      id-token: write          # for the Codecov upload (use_oidc)
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macOS runners are often unavailable for 15 minutes or more, and a job that
+        # never starts fails the run. So pushes to main (and tags) run without macOS;
+        # pull requests, the weekly schedule and manual runs include it.
+        os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
         julia: ['1']
         cmdstan: ['2.40.0']
         include:
@@ -68,3 +77,14 @@ jobs:
       - uses: julia-actions/cache@v3
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
+
+      # Coverage from one job only.
+      - uses: julia-actions/julia-processcoverage@v1
+        if: matrix.julia == '1' && matrix.os == 'ubuntu-latest'
+      - uses: codecov/codecov-action@v7
+        if: matrix.julia == '1' && matrix.os == 'ubuntu-latest'
+        with:
+          files: lcov.info
+          disable_search: true   # only lcov.info, not CmdStan's own gcov files
+          use_oidc: true         # GitHub's OIDC token instead of a CODECOV_TOKEN secret
+          fail_ci_if_error: false

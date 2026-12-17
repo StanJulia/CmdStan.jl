@@ -9,5 +9,7 @@ MCMCChains = "c7f686f2-ff18-58e9-bc7b-31028e88f75d"
 path = ".."
 
 [compat]
+CmdStan = "7"
 DataFrames = "1"
 Documenter = "1"
+MCMCChains = "8"
