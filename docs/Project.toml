@@ -11,3 +11,4 @@ path = ".."
 [compat]
 CmdStan = "7"
 Documenter = "1"
+MCMCChains = "8"
