@@ -111,9 +111,9 @@ The [documentation][docs-stable-url] describes every method and its options.
 Moving from Stan.jl v10? See the
 [migration guide](https://stanjulia.github.io/CmdStan.jl/stable/migration/).
 
-## Examples and notebooks projects
+## Example and notebook projects
 
-These are projects and not registered, so clone the one you want; its README explains how to
+These projects are not registered, so clone the one you want; its README explains how to
 set it up.
 
 | Repository | Contains |
