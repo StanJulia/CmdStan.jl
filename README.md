@@ -29,6 +29,28 @@ earlier. Code for those versions does not run on 7; to stay on 6, add
 `CmdStan = "6"` to the `[compat]` section of your Project.toml, or run
 `Pkg.add(name = "CmdStan", version = "6")`.
 
+## Installation
+
+CmdStan.jl needs Julia 1.10 or later. It is registered, so install it with:
+
+```julia
+using Pkg
+Pkg.add("CmdStan")
+```
+
+It also needs CmdStan 2.40 or later, which is installed separately: see
+[CmdStan's installation guide](https://mc-stan.org/docs/cmdstan-guide/installation.html).
+Tell CmdStan.jl where it is, for example in `~/.julia/config/startup.jl`:
+
+```julia
+ENV["CMDSTAN"] = "/path/to/cmdstan-2.40.0"
+```
+
+`JULIA_CMDSTAN_HOME` and `CMDSTAN_HOME` work too. To set the folder for one
+session only, call `set_cmdstan_home!("/path/to/cmdstan-2.40.0")`.
+
+## Quick start
+
 ```julia
 using CmdStan
 
@@ -56,9 +78,6 @@ model_info(m2)["inputs"]                          # data names, types, dimension
 Compiled executables are cached, so the same program is not rebuilt in a new
 session (`clear_cache()` empties the cache). `stan` checks `data` against the
 program's `data` block before CmdStan starts.
-
-Requires CmdStan ≥ 2.40, found from `ENV["CMDSTAN"]`/`ENV["JULIA_CMDSTAN_HOME"]` or set
-with `set_cmdstan_home!`.
 
 `Sample` runs 4 chains by default, in parallel: in one CmdStan process with
 `num_threads = num_chains` (models are built with `STAN_THREADS`), or one
@@ -92,9 +111,9 @@ The [documentation][docs-stable-url] describes every method and its options.
 Moving from Stan.jl v10? See the
 [migration guide](https://stanjulia.github.io/CmdStan.jl/stable/migration/).
 
-## Examples and notebooks
+## Example and notebook projects
 
-These are not registered, so clone the one you want; its README explains how to
+These projects are not registered, so clone the one you want; its README explains how to
 set it up.
 
 | Repository | Contains |
@@ -102,7 +121,7 @@ set it up.
 | [CmdStanExamples.jl](https://github.com/StanJulia/CmdStanExamples.jl) | the Stan.jl examples, rewritten for CmdStan.jl: plain Julia scripts for all methods |
 | [CmdStanExamplesPluto.jl](https://github.com/StanJulia/CmdStanExamplesPluto.jl) | Pluto notebooks for the CmdStanExamples.jl examples, with plots; needs CmdStanExamples.jl cloned next to it |
 | [StatisticalRethinkingCmdStanPluto.jl](https://github.com/StatisticalRethinkingJulia/StatisticalRethinkingCmdStanPluto.jl) | Pluto notebooks for the complete set of chapters of *Statistical Rethinking* (2nd edition) |
-| [RegressionAndOtherStoriesCmdStanPluto.jl](https://github.com/RegressionAndOtherStoriesJulia/RegressionAndOtherStoriesCmdStanPluto.jl) | Pluto notebooks for chapters of *Regression and Other Stories* and of *Data Analysis Using Regression and Multilevel/Hierarchical Models*; some are still to be written |
+| [RegressionAndOtherStoriesCmdStanPluto.jl](https://github.com/RegressionAndOtherStoriesJulia/RegressionAndOtherStoriesCmdStanPluto.jl) | Pluto notebooks for chapters of *Regression and Other Stories* and of *Data Analysis Using Regression and Multilevel/Hierarchical Models* |
 | [BayesianWorkflowCmdStanPluto.jl](https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflowCmdStanPluto.jl) | Pluto notebooks for the chapters of *Bayesian Workflow*; its `docs/Todo.md` lists what is not yet covered |
 
 ## License
