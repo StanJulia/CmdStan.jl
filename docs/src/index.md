@@ -57,14 +57,25 @@ lap = stan(m, Laplace(mode = opt); data) # a result as input
 These projects are not registered, so clone the one you want; its README explains how to
 set it up.
 
-| Repository | Contains |
+| Repository or organization | Contains |
 |---|---|
 | [CmdStanExamples.jl](https://github.com/StanJulia/CmdStanExamples.jl) | the Stan.jl examples, rewritten for CmdStan.jl: plain Julia scripts for all methods |
 | [CmdStanExamplesPluto.jl](https://github.com/StanJulia/CmdStanExamplesPluto.jl) | Pluto notebooks for the CmdStanExamples.jl examples, with plots; needs CmdStanExamples.jl cloned next to it |
-| [StatisticalRethinkingCmdStanPluto.jl](https://github.com/StatisticalRethinkingJulia/StatisticalRethinkingCmdStanPluto.jl) | Pluto notebooks for the complete set of chapters of *Statistical Rethinking* (2nd edition) |
-| [RegressionAndOtherStoriesCmdStanPluto.jl](https://github.com/RegressionAndOtherStoriesJulia/RegressionAndOtherStoriesCmdStanPluto.jl) | Pluto notebooks for chapters of *Regression and Other Stories* |
-| [ARMCmdStanPluto.jl](https://github.com/ARMModelingJulia/ARMCmdStanPluto.jl) | Pluto notebooks for chapters of *Data Analysis Using Regression and Multilevel/Hierarchical Models*; its `docs/Todo.md` lists what is not yet covered |
-| [BayesianWorkflowCmdStanPluto.jl](https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflowCmdStanPluto.jl) | Pluto notebooks for the chapters of *Bayesian Workflow*; its `docs/Todo.md` lists what is not yet covered |
+| [StatisticalRethinkingJulia](https://github.com/StatisticalRethinkingJulia) | Pluto notebooks for *Statistical Rethinking* (2nd edition) |
+| [RegressionAndOtherStoriesJulia](https://github.com/RegressionAndOtherStoriesJulia) | Pluto notebooks for *Regression and Other Stories* |
+| [ARMModelingJulia](https://github.com/ARMModelingJulia) | Pluto notebooks for *Data Analysis Using Regression and Multilevel/Hierarchical Models* |
+| [BayesianWorkflowCmdStanJulia](https://github.com/BayesianWorkflowCmdStanJulia) | Pluto notebooks for *Bayesian Workflow* |
+
+The last four are GitHub organizations, one per book. Each has three sets of
+notebooks, one per sampler, covering all chapters that have models to run:
+
+* `…CmdStanPluto.jl` uses CmdStan.jl. Its results were checked against the book or
+  its R code.
+* `…DHMCPluto.jl` uses [DynamicHMC.jl](https://github.com/tpapp/DynamicHMC.jl), and
+  `…TuringPluto.jl` uses [Turing.jl](https://github.com/TuringLang/Turing.jl). Their
+  results were checked against those of the CmdStan notebooks.
+
+Each repository's `docs/Todo.md` lists the differences and what was left out.
 
 The roadmap is
 [planning_docs/plan.md](https://github.com/StanJulia/CmdStan.jl/blob/main/planning_docs/plan.md)
