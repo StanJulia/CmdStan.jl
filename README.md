@@ -131,8 +131,9 @@ notebooks, one per sampler, covering all chapters that have models to run:
 * `…CmdStanPluto.jl` uses CmdStan.jl. Its results were checked against the book or
   its R code.
 * `…DHMCPluto.jl` uses [DynamicHMC.jl](https://github.com/tpapp/DynamicHMC.jl), and
-  `…TuringPluto.jl` uses [Turing.jl](https://github.com/TuringLang/Turing.jl). Their
-  results were checked against those of the CmdStan notebooks.
+  `…TuringPluto.jl` uses [Turing.jl](https://github.com/TuringLang/Turing.jl). Most of
+  these notebooks show the CmdStan model first and then its translation for the
+  sampler. Their results were checked against those of the CmdStan notebooks.
 
 Each repository's `docs/Todo.md` lists the differences and what was left out.
 
